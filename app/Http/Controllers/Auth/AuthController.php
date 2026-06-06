@@ -1,0 +1,137 @@
+<?php
+
+namespace App\Http\Controllers\Auth;
+
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
+
+class AuthController extends Controller
+{
+    /**
+     * Authenticate a user and return a Sanctum token.
+     */
+    public function login(Request $request)
+    {
+        $request->validate([
+            'email'    => ['required', 'email'],
+            'password' => ['required', 'string'],
+        ]);
+
+        $user = User::with('role', 'company')
+            ->where('email', $request->email)
+            ->first();
+
+        if (! $user || ! Hash::check($request->password, $user->password)) {
+            throw ValidationException::withMessages([
+                'email' => ['The provided credentials are incorrect.'],
+            ]);
+        }
+
+        // Check user status
+        if ($user->status !== 'active') {
+            return response()->json([
+                'message' => 'Your account has been ' . $user->status . '. Please contact support.',
+                'error'   => 'ACCOUNT_INACTIVE',
+            ], 403);
+        }
+
+        // Check company status (SA users have no company)
+        if ($user->company_id && $user->company) {
+            $company = $user->company;
+
+            if (in_array($company->status, ['suspended', 'cancelled'])) {
+                return response()->json([
+                    'message' => 'Your company account is ' . $company->status . '. Please contact support.',
+                    'error'   => 'COMPANY_INACTIVE',
+                ], 403);
+            }
+
+            if ($company->status === 'pending') {
+                return response()->json([
+                    'message' => 'Your company account is pending approval.',
+                    'error'   => 'COMPANY_PENDING',
+                ], 403);
+            }
+
+            // Check trial expiry
+            if ($company->status === 'trial' && $company->trial_end && $company->trial_end->isPast()) {
+                return response()->json([
+                    'message' => 'Your trial period has expired. Please contact support to continue.',
+                    'error'   => 'TRIAL_EXPIRED',
+                ], 403);
+            }
+        }
+
+        // Update last login
+        $user->update(['last_login' => now()]);
+
+        // Revoke existing tokens (single session) — optional
+        // $user->tokens()->delete();
+
+        $token = $user->createToken('auth_token')->plainTextToken;
+
+        $permissions = $user->getPermissions();
+
+        return response()->json([
+            'data' => [
+                'token'       => $token,
+                'token_type'  => 'Bearer',
+                'user'        => $this->formatUser($user, $permissions),
+            ],
+        ]);
+    }
+
+    /**
+     * Revoke the current token.
+     */
+    public function logout(Request $request)
+    {
+        $request->user()->currentAccessToken()->delete();
+
+        return response()->json(['message' => 'Logged out successfully.']);
+    }
+
+    /**
+     * Return the authenticated user with role and permissions.
+     */
+    public function user(Request $request)
+    {
+        $user = $request->user()->load('role', 'company');
+
+        $permissions = $user->getPermissions();
+
+        return response()->json([
+            'data' => $this->formatUser($user, $permissions),
+        ]);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Helpers
+    |--------------------------------------------------------------------------
+    */
+
+    private function formatUser(User $user, array $permissions): array
+    {
+        return [
+            'id'             => $user->id,
+            'first_name'     => $user->first_name,
+            'last_name'      => $user->last_name,
+            'full_name'      => $user->full_name,
+            'email'          => $user->email,
+            'phone'          => $user->phone,
+            'status'         => $user->status,
+            'company_id'     => $user->company_id,
+            'company_name'   => $user->company_name,
+            'role_id'        => $user->role_id,
+            'role_name'      => optional($user->role)->name,
+            'role_level'     => $user->role_level,
+            'is_super_admin' => $user->is_super_admin,
+            'last_login'     => $user->last_login,
+            'permissions'    => $permissions,
+        ];
+    }
+}

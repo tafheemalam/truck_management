@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell($env:PATH = \"g:\\\\Truck Management\\\\tools\\\\node;$env:PATH\"; Set-Location \"g:\\\\Truck Management\"; & \"g:\\\\Truck Management\\\\tools\\\\node\\\\npm.cmd\" run build 2>&1 | Select-Object -Last 8)"
+    ]
+  }
+}

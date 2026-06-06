@@ -1,0 +1,110 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\ShipmentController;
+use App\Http\Controllers\Api\UserController;
+use App\Http\Controllers\Api\RoleController;
+use App\Http\Controllers\Api\ReportController;
+use App\Http\Controllers\Api\ExportController;
+use App\Http\Controllers\SuperAdmin\SaDashboardController;
+use App\Http\Controllers\SuperAdmin\CompanyController;
+use App\Http\Controllers\SuperAdmin\SignupController;
+use App\Http\Controllers\SuperAdmin\PricingTierController;
+use App\Http\Controllers\SuperAdmin\DiscountController;
+use App\Http\Controllers\PublicController;
+
+/*
+|--------------------------------------------------------------------------
+| Public Routes
+|--------------------------------------------------------------------------
+*/
+
+Route::post('/auth/login',          [AuthController::class, 'login']);
+Route::post('/register',            [PublicController::class, 'register']);
+Route::post('/payment-intent',      [PublicController::class, 'paymentIntent']);
+Route::get('/pricing-tiers-public', [PublicController::class, 'pricingTiers']);
+
+/*
+|--------------------------------------------------------------------------
+| Authenticated Routes
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware('auth:sanctum')->group(function () {
+
+    // Auth
+    Route::post('/auth/logout', [AuthController::class, 'logout']);
+    Route::get('/auth/user',    [AuthController::class, 'user']);
+
+    /*
+    |----------------------------------------------------------------------
+    | Company Routes — authenticated company users (SA blocked)
+    |----------------------------------------------------------------------
+    */
+    Route::middleware('block.super.admin')->group(function () {
+
+        Route::get('/dashboard', [DashboardController::class, 'index']);
+
+        // Shipments
+        Route::get('/shipments',              [ShipmentController::class, 'index']);
+        Route::post('/shipments',             [ShipmentController::class, 'store']);
+        Route::get('/shipments/{id}',         [ShipmentController::class, 'show']);
+        Route::put('/shipments/{id}',         [ShipmentController::class, 'update']);
+        Route::delete('/shipments/{id}',      [ShipmentController::class, 'destroy']);
+        Route::post('/shipments/{id}/status', [ShipmentController::class, 'updateStatus']);
+
+        // Users
+        Route::get('/users',        [UserController::class, 'index']);
+        Route::post('/users',       [UserController::class, 'store']);
+        Route::put('/users/{id}',   [UserController::class, 'update']);
+        Route::delete('/users/{id}',[UserController::class, 'destroy']);
+
+        // Roles & Permissions
+        Route::get('/roles',                          [RoleController::class, 'index']);
+        Route::post('/roles',                         [RoleController::class, 'store']);
+        Route::put('/roles/{id}',                     [RoleController::class, 'update']);
+        Route::delete('/roles/{id}',                  [RoleController::class, 'destroy']);
+        Route::get('/roles/{id}/permissions',         [RoleController::class, 'permissions']);
+        Route::post('/roles/{id}/permissions',        [RoleController::class, 'updatePermissions']);
+
+        // Reports & Exports
+        Route::get('/reports/{type}', [ReportController::class, 'show']);
+        Route::get('/export/{type}',  [ExportController::class, 'export']);
+    });
+
+    /*
+    |----------------------------------------------------------------------
+    | Super Admin Routes
+    |----------------------------------------------------------------------
+    */
+    Route::middleware('super.admin')->prefix('sa')->group(function () {
+
+        Route::get('/dashboard', [SaDashboardController::class, 'index']);
+
+        // Companies
+        Route::get('/companies',               [CompanyController::class, 'index']);
+        Route::post('/companies',              [CompanyController::class, 'store']);
+        Route::get('/companies/{id}',          [CompanyController::class, 'show']);
+        Route::put('/companies/{id}',          [CompanyController::class, 'update']);
+        Route::post('/companies/{id}/status',  [CompanyController::class, 'updateStatus']);
+
+        // Signups
+        Route::get('/signups',                   [SignupController::class, 'index']);
+        Route::put('/signups/{id}/review',        [SignupController::class, 'review']);
+        Route::get('/signups/unseen-count',       [SignupController::class, 'unseenCount']);
+
+        // Pricing Tiers
+        Route::get('/pricing-tiers',           [PricingTierController::class, 'index']);
+        Route::post('/pricing-tiers',          [PricingTierController::class, 'store']);
+        Route::put('/pricing-tiers/{id}',      [PricingTierController::class, 'update']);
+        Route::delete('/pricing-tiers/{id}',   [PricingTierController::class, 'destroy']);
+
+        // Discounts
+        Route::get('/discounts',           [DiscountController::class, 'index']);
+        Route::post('/discounts',          [DiscountController::class, 'store']);
+        Route::put('/discounts/{id}',      [DiscountController::class, 'update']);
+        Route::delete('/discounts/{id}',   [DiscountController::class, 'destroy']);
+    });
+});

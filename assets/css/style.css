@@ -1,0 +1,202 @@
+/* ============================================================
+   TruckTracker – Custom Styles
+   ============================================================ */
+
+/* ── Layout ─────────────────────────────────────────────────── */
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  font-size: 14px;
+}
+
+/* Sidebar
+   Bootstrap 5.3 sets background-color:transparent !important on .offcanvas-lg
+   at the lg breakpoint, so we must counter it with !important here.
+*/
+.sidebar-nav {
+  width: 220px;
+  min-width: 220px;
+  background-color: #1a2942 !important;
+  flex-shrink: 0;
+}
+
+.sidebar-nav .offcanvas-body {
+  background-color: #1a2942 !important;
+}
+
+.sidebar-nav .offcanvas-header {
+  background-color: #1a2942 !important;
+}
+
+.sidebar-nav .nav-link {
+  color: rgba(255, 255, 255, 0.80) !important;
+  padding: 0.55rem 1rem;
+  border-radius: 0;
+  transition: background 0.15s, color 0.15s;
+  font-size: 0.875rem;
+}
+.sidebar-nav .nav-link:hover {
+  background: rgba(255, 255, 255, 0.10);
+  color: #fff !important;
+}
+.sidebar-nav .nav-link.active {
+  background: rgba(13, 110, 253, 0.85);
+  color: #fff !important;
+  font-weight: 600;
+}
+.sidebar-nav .nav-link .bi {
+  width: 18px;
+  text-align: center;
+}
+
+.nav-section-label {
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  color: rgba(255,255,255,0.4) !important;
+  display: block;
+  padding-top: 0.25rem;
+}
+
+.sidebar-nav small.text-muted {
+  color: rgba(255,255,255,0.3) !important;
+}
+
+/* ── Stat cards ──────────────────────────────────────────────── */
+.stat-card .card-body { padding: 1rem; }
+
+.stat-icon {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 1.35rem;
+}
+
+.stat-number {
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.stat-label {
+  font-size: 0.78rem;
+  color: #6c757d;
+  white-space: nowrap;
+}
+
+/* ── Cards ───────────────────────────────────────────────────── */
+.card {
+  border-radius: 12px;
+}
+.card-header {
+  border-radius: 12px 12px 0 0 !important;
+  padding: 0.75rem 1rem;
+}
+
+/* ── Tables ──────────────────────────────────────────────────── */
+.table th {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.table td {
+  vertical-align: middle;
+}
+
+/* ── Buttons ─────────────────────────────────────────────────── */
+.btn-xs {
+  padding: 0.15rem 0.4rem;
+  font-size: 0.78rem;
+  border-radius: 4px;
+}
+
+/* ── Badges ──────────────────────────────────────────────────── */
+.badge {
+  font-weight: 500;
+}
+
+/* ── Forms ───────────────────────────────────────────────────── */
+.form-label {
+  font-size: 0.85rem;
+  margin-bottom: 0.3rem;
+}
+.form-control, .form-select {
+  font-size: 0.875rem;
+}
+
+/* ── Timeline ────────────────────────────────────────────────── */
+.timeline {
+  position: relative;
+  padding-left: 1.5rem;
+}
+.timeline::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  background: #dee2e6;
+}
+.timeline-dot {
+  position: absolute;
+  left: -1.5rem;
+}
+
+/* ── DataTables overrides ────────────────────────────────────── */
+.dataTables_wrapper .dataTables_filter input {
+  font-size: 0.875rem;
+  border-radius: 6px;
+}
+.dataTables_wrapper .dataTables_length select {
+  font-size: 0.875rem;
+}
+
+/* ── Colors: purple ──────────────────────────────────────────── */
+.bg-purple-subtle   { background-color: #f0ecff !important; }
+.text-purple        { color: #7c3aed !important; }
+
+/* ── Main content ────────────────────────────────────────────── */
+main {
+  min-height: calc(100vh - 52px);
+  overflow-x: hidden;
+}
+
+/* ── Responsive sidebar (LG+) ───────────────────────────────── */
+@media (min-width: 992px) {
+  .sidebar-nav {
+    display: flex !important;
+    flex-direction: column;
+    position: sticky;
+    top: 52px;
+    height: calc(100vh - 52px);
+    overflow-y: auto;
+    z-index: 100;
+  }
+}
+
+/* ── Print ───────────────────────────────────────────────────── */
+@media print {
+  .sidebar-nav,
+  nav.navbar,
+  .btn,
+  .dataTables_wrapper .dataTables_filter,
+  .dataTables_wrapper .dataTables_length,
+  .dataTables_wrapper .dataTables_paginate {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+  }
+  .card {
+    box-shadow: none !important;
+    border: 1px solid #dee2e6 !important;
+  }
+}
+
+/* ── SweetAlert2 tweaks ──────────────────────────────────────── */
+.swal2-popup { font-family: inherit; font-size: 14px; }
+.swal2-title { font-size: 1.25rem; }

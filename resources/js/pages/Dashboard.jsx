@@ -1,0 +1,282 @@
+import React from 'react';
+import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  BarController,
+  LineController,
+  BarElement,
+  LineElement,
+  PointElement,
+  ArcElement,
+  Title,
+  Tooltip,
+  Legend,
+} from 'chart.js';
+import { Bar, Doughnut } from 'react-chartjs-2';
+import { api } from '../api/client';
+import LoadingSpinner from '../components/common/LoadingSpinner';
+import StatusBadge from '../components/common/StatusBadge';
+
+ChartJS.register(
+  CategoryScale, LinearScale,
+  BarController, LineController,
+  BarElement, LineElement, PointElement,
+  ArcElement, Title, Tooltip, Legend
+);
+
+function StatCard({ icon, value, label, colorClass = 'primary', prefix = '', suffix = '' }) {
+  return (
+    <div className="col-sm-6 col-xl-3">
+      <div className="stat-card">
+        <div className={`stat-card-icon ${colorClass}`}>
+          <i className={`bi ${icon}`} />
+        </div>
+        <div>
+          <div className="stat-card-value">
+            {prefix}{typeof value === 'number' ? value.toLocaleString() : (value ?? '—')}{suffix}
+          </div>
+          <div className="stat-card-label">{label}</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function Dashboard() {
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ['dashboard'],
+    queryFn:  () => api.get('/dashboard').then((r) => r.data.data),
+  });
+
+  if (isLoading) return <LoadingSpinner fullPage />;
+
+  if (isError) {
+    return (
+      <div className="alert alert-danger d-flex gap-2 align-items-center">
+        <i className="bi bi-exclamation-triangle-fill" />
+        Failed to load dashboard data. Please refresh.
+      </div>
+    );
+  }
+
+  const stats   = data?.stats   || {};
+  const charts  = data?.charts  || {};
+  const recent  = data?.recent_shipments || [];
+  const months  = charts.months || [];
+
+  // Bar chart: shipments per month
+  const barData = {
+    labels: months.map((m) => m.label),
+    datasets: [
+      {
+        label:           'Shipments',
+        data:            months.map((m) => m.shipments),
+        backgroundColor: 'rgba(13, 110, 253, 0.7)',
+        borderRadius:    6,
+        yAxisID:         'y',
+      },
+      {
+        label:           'Revenue ($)',
+        data:            months.map((m) => m.revenue),
+        type:            'line',
+        borderColor:     '#198754',
+        backgroundColor: 'rgba(25,135,84,0.15)',
+        tension:         0.4,
+        fill:            true,
+        yAxisID:         'y1',
+      },
+    ],
+  };
+
+  const barOptions = {
+    responsive: true,
+    interaction: { mode: 'index', intersect: false },
+    scales: {
+      y:  { type: 'linear', position: 'left',  title: { display: true, text: 'Shipments' } },
+      y1: { type: 'linear', position: 'right', title: { display: true, text: 'Revenue ($)' }, grid: { drawOnChartArea: false } },
+    },
+    plugins: {
+      legend: { position: 'top' },
+      title:  { display: true, text: 'Shipments & Revenue — Last 6 Months' },
+    },
+  };
+
+  // Doughnut: status distribution
+  const statusDist  = charts.status_distribution || [];
+  const STATUS_PALETTE = [
+    '#0d6efd','#198754','#ffc107','#dc3545','#0dcaf0',
+    '#6f42c1','#fd7e14','#6c757d','#20c997','#d63384',
+  ];
+  const doughnutData = {
+    labels: statusDist.map((s) => s.status),
+    datasets: [{
+      data:            statusDist.map((s) => s.count),
+      backgroundColor: statusDist.map((_, i) => STATUS_PALETTE[i % STATUS_PALETTE.length]),
+      borderWidth:     2,
+    }],
+  };
+
+  const doughnutOptions = {
+    responsive: true,
+    plugins: {
+      legend: { position: 'right' },
+      title:  { display: true, text: 'Status Distribution' },
+    },
+  };
+
+  return (
+    <div>
+      <div className="page-header">
+        <h1 className="page-title">
+          <i className="bi bi-speedometer2 me-2 text-primary" />
+          Dashboard
+        </h1>
+        <Link to="/shipments/new" className="btn btn-primary">
+          <i className="bi bi-plus-lg me-2" />
+          New Shipment
+        </Link>
+      </div>
+
+      {/* Stat cards */}
+      <div className="row g-3 mb-4">
+        <StatCard
+          icon="bi-truck"
+          value={stats.active_shipments}
+          label="Active Shipments"
+          colorClass="primary"
+        />
+        <StatCard
+          icon="bi-check-circle"
+          value={stats.completed_this_month}
+          label="Completed This Month"
+          colorClass="success"
+        />
+        <StatCard
+          icon="bi-currency-dollar"
+          value={stats.monthly_revenue != null ? Number(stats.monthly_revenue).toFixed(0) : null}
+          label="Monthly Revenue"
+          colorClass="teal"
+          prefix="$"
+        />
+        <StatCard
+          icon="bi-receipt"
+          value={stats.pending_invoices}
+          label="Pending Invoices"
+          colorClass="warning"
+        />
+      </div>
+
+      {/* Charts row */}
+      <div className="row g-3 mb-4">
+        <div className="col-lg-8">
+          <div className="content-card">
+            <div className="card-header-custom">
+              <i className="bi bi-bar-chart-line" />
+              Performance Overview
+            </div>
+            <div className="p-3">
+              <Bar data={barData} options={barOptions} height={100} />
+            </div>
+          </div>
+        </div>
+        <div className="col-lg-4">
+          <div className="content-card h-100">
+            <div className="card-header-custom">
+              <i className="bi bi-pie-chart" />
+              Status Breakdown
+            </div>
+            <div className="p-3 d-flex align-items-center justify-content-center">
+              {statusDist.length > 0 ? (
+                <Doughnut data={doughnutData} options={doughnutOptions} />
+              ) : (
+                <p className="text-muted">No data available</p>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Quick actions + recent shipments */}
+      <div className="row g-3">
+        {/* Quick actions */}
+        <div className="col-lg-3">
+          <div className="content-card">
+            <div className="card-header-custom">
+              <i className="bi bi-lightning" />
+              Quick Actions
+            </div>
+            <div className="p-3 d-flex flex-column gap-2">
+              <Link to="/shipments/new" className="btn btn-outline-primary text-start d-flex align-items-center gap-2">
+                <i className="bi bi-plus-circle" /> New Shipment
+              </Link>
+              <Link to="/shipments" className="btn btn-outline-secondary text-start d-flex align-items-center gap-2">
+                <i className="bi bi-list-ul" /> All Shipments
+              </Link>
+              <Link to="/reports" className="btn btn-outline-secondary text-start d-flex align-items-center gap-2">
+                <i className="bi bi-file-earmark-bar-graph" /> Run Report
+              </Link>
+              <Link to="/users/new" className="btn btn-outline-secondary text-start d-flex align-items-center gap-2">
+                <i className="bi bi-person-plus" /> Add User
+              </Link>
+            </div>
+          </div>
+        </div>
+
+        {/* Recent shipments */}
+        <div className="col-lg-9">
+          <div className="content-card">
+            <div className="card-header-custom d-flex justify-content-between align-items-center">
+              <span>
+                <i className="bi bi-clock-history me-1" /> Recent Shipments
+              </span>
+              <Link to="/shipments" className="btn btn-sm btn-outline-primary">
+                View All
+              </Link>
+            </div>
+            <div className="table-responsive">
+              <table className="table table-hover mb-0">
+                <thead className="table-light">
+                  <tr>
+                    <th>Order #</th>
+                    <th>Driver</th>
+                    <th>Pickup</th>
+                    <th>Delivery</th>
+                    <th>Status</th>
+                    <th>Pay</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {recent.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="text-center text-muted py-4">
+                        No recent shipments found
+                      </td>
+                    </tr>
+                  ) : (
+                    recent.map((s) => (
+                      <tr key={s.id}>
+                        <td>
+                          <Link to={`/shipments/${s.id}`} className="fw-semibold text-decoration-none">
+                            #{s.order_no || s.id}
+                          </Link>
+                        </td>
+                        <td>{s.driver_name || '—'}</td>
+                        <td>{s.pickup_location || '—'}</td>
+                        <td>{s.delivery_location || '—'}</td>
+                        <td><StatusBadge status={s.status} /></td>
+                        <td>{s.total_pay != null ? `$${Number(s.total_pay).toFixed(2)}` : '—'}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
