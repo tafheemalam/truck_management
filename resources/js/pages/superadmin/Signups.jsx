@@ -13,11 +13,17 @@ const TABS = [
 ];
 
 const STATUS_COLOR = {
-  pending:  'warning',
-  approved: 'success',
-  rejected: 'danger',
-  active:   'success',
-  trial:    'info',
+  pending:         'warning',
+  approved_trial:  'info',
+  approved_active: 'success',
+  rejected:        'danger',
+};
+
+const STATUS_LABEL = {
+  pending:         'Pending',
+  approved_trial:  'Approved (Trial)',
+  approved_active: 'Approved (Active)',
+  rejected:        'Rejected',
 };
 
 export default function Signups() {
@@ -34,6 +40,12 @@ export default function Signups() {
     queryFn:  () => saService.getSignups(activeTabObj.filter),
   });
 
+  // Always-on query for tab badge counts — never changes with active tab
+  const { data: allData } = useQuery({
+    queryKey: ['sa-signups-all'],
+    queryFn:  () => saService.getSignups({}),
+  });
+
   const reviewMutation = useMutation({
     mutationFn: ({ id, payload }) => saService.reviewSignup(id, payload),
     onSuccess: (_, vars) => {
@@ -44,6 +56,7 @@ export default function Signups() {
           : 'Signup approved! Login credentials emailed to the applicant.'
       );
       queryClient.invalidateQueries({ queryKey: ['sa-signups'] });
+      queryClient.invalidateQueries({ queryKey: ['sa-signups-all'] });
       queryClient.invalidateQueries({ queryKey: ['sa-dashboard'] });
       queryClient.invalidateQueries({ queryKey: ['sa-unseen-count'] });
       setModal(null);
@@ -61,8 +74,16 @@ export default function Signups() {
     });
   };
 
-  const signups = data?.data || data?.signups || [];
-  const counts  = data?.counts || {};
+  const signups    = data?.data || data?.signups || [];
+  const allSignups = allData?.data || allData?.signups || [];
+  const allCounts  = allData?.counts || {};
+
+  const getTabCount = (tab) => {
+    if (tab.key === '') return allSignups.length;
+    if (tab.key === 'approved') return allSignups.filter((s) => s.status === 'approved_trial' || s.status === 'approved_active').length;
+    if (tab.filter.payment_type) return allSignups.filter((s) => s.payment_type === tab.filter.payment_type).length;
+    return allSignups.filter((s) => s.status === tab.key).length;
+  };
 
   return (
     <div>
@@ -77,7 +98,7 @@ export default function Signups() {
       <div className="content-card mb-3">
         <div className="d-flex border-bottom overflow-auto">
           {TABS.map((tab) => {
-            const count = tab.key ? (counts[tab.key] || 0) : signups.length;
+            const count = getTabCount(tab);
             return (
               <button
                 key={tab.key}
@@ -90,11 +111,9 @@ export default function Signups() {
                 onClick={() => setActiveTab(tab.key)}
               >
                 {tab.label}
-                {count > 0 && (
-                  <span className={`badge ms-2 text-bg-${tab.key === 'pending' ? 'warning' : 'secondary'}`}>
-                    {count}
-                  </span>
-                )}
+                <span className={`badge ms-2 text-bg-${tab.key === 'pending' ? 'warning' : 'secondary'}`}>
+                  {count}
+                </span>
               </button>
             );
           })}
@@ -147,13 +166,13 @@ export default function Signups() {
                       </td>
                       <td>{s.plan_name || '—'}</td>
                       <td>
-                        <span className={`badge text-bg-${s.payment_option === 'paid' ? 'success' : 'info'}`}>
-                          {s.payment_option === 'paid' ? 'Paid' : 'Trial'}
+                        <span className={`badge text-bg-${s.payment_type === 'paid' ? 'success' : 'info'}`}>
+                          {s.payment_type === 'paid' ? 'Paid' : 'Trial'}
                         </span>
                       </td>
                       <td>
                         <span className={`badge text-bg-${STATUS_COLOR[s.status] || 'secondary'}`}>
-                          {s.status}
+                          {STATUS_LABEL[s.status] || s.status}
                         </span>
                       </td>
                       <td>
@@ -245,8 +264,8 @@ export default function Signups() {
                       <i className="bi bi-info-circle-fill flex-shrink-0" />
                       <small>
                         {modal.action === 'trial'
-                          ? 'An email will be sent with login credentials and a 30-day trial. A temporary password will be auto-generated.'
-                          : 'An email will be sent with login credentials for immediate full access. A temporary password will be auto-generated.'}
+                          ? 'An approval email will be sent to the applicant. They can log in using the password they set during sign-up.'
+                          : 'An approval email will be sent to the applicant. They can log in using the password they set during sign-up.'}
                       </small>
                     </div>
                   )}

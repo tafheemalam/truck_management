@@ -6,6 +6,7 @@ import { shipmentService } from '../../api/client';
 import StatusBadge from '../../components/common/StatusBadge';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import ConfirmModal from '../../components/common/ConfirmModal';
+import { formatDate, formatDateTime } from '../../utils/format';
 
 const STATUSES = [
   'Open','Dispatched','Shipper','On Route','Empty',
@@ -18,9 +19,15 @@ function DetailRow({ label, value }) {
   return (
     <div className="row mb-2">
       <div className="col-5 col-sm-4 text-muted" style={{ fontSize: '0.85rem' }}>{label}</div>
-      <div className="col-7 col-sm-8 fw-semibold" style={{ fontSize: '0.9rem' }}>{value || '—'}</div>
+      <div className="col-7 col-sm-8 fw-semibold" style={{ fontSize: '0.9rem' }}>{value ?? '—'}</div>
     </div>
   );
+}
+
+function userName(user) {
+  if (!user) return null;
+  if (typeof user === 'object') return user.full_name || `${user.first_name ?? ''} ${user.last_name ?? ''}`.trim() || null;
+  return null;
 }
 
 export default function ShipmentView() {
@@ -28,11 +35,11 @@ export default function ShipmentView() {
   const navigate    = useNavigate();
   const queryClient = useQueryClient();
 
-  const [newStatus, setNewStatus]   = useState('');
+  const [newStatus,  setNewStatus]  = useState('');
   const [statusNote, setStatusNote] = useState('');
   const [showDelete, setShowDelete] = useState(false);
 
-  const { data, isLoading, isError } = useQuery({
+  const { data, isPending, isError } = useQuery({
     queryKey: ['shipment', id],
     queryFn:  () => shipmentService.get(id),
   });
@@ -62,22 +69,23 @@ export default function ShipmentView() {
   const handleStatusUpdate = (e) => {
     e.preventDefault();
     if (!newStatus) { toast.error('Please select a status'); return; }
-    statusMutation.mutate({ status: newStatus, note: statusNote });
+    statusMutation.mutate({ status: newStatus, notes: statusNote });
   };
 
-  if (isLoading) return <LoadingSpinner fullPage />;
+  if (isPending) return <LoadingSpinner fullPage />;
 
   if (isError) {
     return (
-      <div className="alert alert-danger">
+      <div className="alert alert-danger m-4">
         Failed to load shipment.{' '}
         <Link to="/shipments">Back to list</Link>
       </div>
     );
   }
 
-  const s       = data?.shipment || data;
-  const history = data?.history  || s?.status_history || [];
+  // Unwrap { data: shipment } envelope
+  const s       = data?.data ?? data?.shipment ?? data ?? {};
+  const history = s.status_history ?? [];
 
   const revenuePerMile =
     s.total_pay && s.total_miles && Number(s.total_miles) > 0
@@ -99,16 +107,13 @@ export default function ShipmentView() {
         </div>
         <div className="d-flex gap-2">
           <Link to={`/shipments/${id}/edit`} className="btn btn-outline-primary">
-            <i className="bi bi-pencil me-2" />
-            Edit
+            <i className="bi bi-pencil me-2" />Edit
           </Link>
           <button className="btn btn-outline-danger" onClick={() => setShowDelete(true)}>
-            <i className="bi bi-trash me-2" />
-            Delete
+            <i className="bi bi-trash me-2" />Delete
           </button>
           <Link to="/shipments" className="btn btn-outline-secondary">
-            <i className="bi bi-arrow-left me-2" />
-            Back
+            <i className="bi bi-arrow-left me-2" />Back
           </Link>
         </div>
       </div>
@@ -133,13 +138,13 @@ export default function ShipmentView() {
                   <DetailRow label="Weight"            value={s.weight ? `${s.weight} lbs` : null} />
                 </div>
                 <div className="col-md-6">
-                  <DetailRow label="Pickup Date"       value={s.pickup_date} />
-                  <DetailRow label="Delivery Date"     value={s.delivery_date} />
+                  <DetailRow label="Pickup Date"       value={formatDate(s.pickup_date)} />
+                  <DetailRow label="Delivery Date"     value={formatDate(s.delivery_date)} />
                   <DetailRow label="Pickup Location"   value={s.pickup_location} />
                   <DetailRow label="Delivery Location" value={s.delivery_location} />
-                  <DetailRow label="Assigned To"       value={s.assigned_user?.full_name || s.assigned_to} />
-                  <DetailRow label="Created By"        value={s.created_by_user?.full_name} />
-                  <DetailRow label="Created At"        value={s.created_at ? new Date(s.created_at).toLocaleString() : null} />
+                  <DetailRow label="Assigned To"       value={userName(s.assigned_to)} />
+                  <DetailRow label="Created By"        value={userName(s.created_by)} />
+                  <DetailRow label="Created At"        value={formatDateTime(s.created_at)} />
                 </div>
               </div>
               {s.summary && (
@@ -174,16 +179,16 @@ export default function ShipmentView() {
                       <div className="d-flex align-items-start gap-3">
                         <div className="flex-grow-1">
                           <div className="d-flex align-items-center gap-2 mb-1">
-                            <StatusBadge status={h.status} />
-                            {h.changed_by_name && (
-                              <small className="text-muted">by {h.changed_by_name}</small>
+                            <StatusBadge status={h.new_status} />
+                            {h.changed_by && (
+                              <small className="text-muted">by {userName(h.changed_by)}</small>
                             )}
                           </div>
-                          {h.note && (
-                            <p className="timeline-text mb-1">{h.note}</p>
+                          {h.notes && (
+                            <p className="timeline-text mb-1">{h.notes}</p>
                           )}
                           <span className="timeline-time">
-                            {h.created_at ? new Date(h.created_at).toLocaleString() : h.changed_at}
+                            {formatDateTime(h.changed_at)}
                           </span>
                         </div>
                       </div>
@@ -195,9 +200,8 @@ export default function ShipmentView() {
           </div>
         </div>
 
-        {/* Right column: Financial + status update */}
+        {/* Right column */}
         <div className="col-lg-4">
-          {/* Financial card */}
           <div className="content-card mb-4">
             <div className="card-header-custom">
               <i className="bi bi-currency-dollar" />
@@ -234,7 +238,6 @@ export default function ShipmentView() {
             </div>
           </div>
 
-          {/* Status update */}
           <div className="content-card">
             <div className="card-header-custom">
               <i className="bi bi-arrow-clockwise" />
@@ -271,15 +274,9 @@ export default function ShipmentView() {
                   disabled={statusMutation.isPending || !newStatus}
                 >
                   {statusMutation.isPending ? (
-                    <>
-                      <span className="spinner-border spinner-border-sm me-2" />
-                      Updating…
-                    </>
+                    <><span className="spinner-border spinner-border-sm me-2" />Updating…</>
                   ) : (
-                    <>
-                      <i className="bi bi-check-circle me-2" />
-                      Update Status
-                    </>
+                    <><i className="bi bi-check-circle me-2" />Update Status</>
                   )}
                 </button>
               </form>
@@ -288,7 +285,6 @@ export default function ShipmentView() {
         </div>
       </div>
 
-      {/* Delete confirm */}
       <ConfirmModal
         show={showDelete}
         title="Delete Shipment"

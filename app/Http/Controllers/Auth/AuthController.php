@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\Signup;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -25,6 +26,24 @@ class AuthController extends Controller
             ->first();
 
         if (! $user || ! Hash::check($request->password, $user->password)) {
+            $signup = Signup::where('email', $request->email)
+                ->orderBy('created_at', 'desc')
+                ->first();
+
+            if ($signup && $signup->status === 'pending') {
+                return response()->json([
+                    'message' => 'Your request is pending approval. You will receive an email with your login details once an admin approves it.',
+                    'error'   => 'SIGNUP_PENDING',
+                ], 403);
+            }
+
+            if ($signup && $signup->status === 'rejected') {
+                return response()->json([
+                    'message' => 'Your access request was not approved. Please contact support for more information.',
+                    'error'   => 'SIGNUP_REJECTED',
+                ], 403);
+            }
+
             throw ValidationException::withMessages([
                 'email' => ['The provided credentials are incorrect.'],
             ]);
@@ -68,8 +87,8 @@ class AuthController extends Controller
         // Update last login
         $user->update(['last_login' => now()]);
 
-        // Revoke existing tokens (single session) — optional
-        // $user->tokens()->delete();
+        // Revoke all previous tokens — one active session per user
+        $user->tokens()->delete();
 
         $token = $user->createToken('auth_token')->plainTextToken;
 

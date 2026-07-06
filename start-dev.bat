@@ -14,8 +14,17 @@ set "MYSQLD=C:\xampp2.0\mysql\bin\mysqld.exe"
 set "MYSQLADMIN=C:\xampp2.0\mysql\bin\mysqladmin.exe"
 set "ROOT=%~dp0"
 set "NODE_DIR=%ROOT%tools\node"
-set "PATH=%NODE_DIR%;%PATH%"
-set "NPM=%ROOT%tools\node\npm.cmd"
+
+node --version >nul 2>&1
+if not errorlevel 1 (
+    set "NPM=npm"
+) else if exist "%NODE_DIR%\node.exe" (
+    set "PATH=%NODE_DIR%;%PATH%"
+    set "NPM=%NODE_DIR%\npm.cmd"
+) else (
+    echo  [ERROR] Node.js not found. Run setup.bat first.
+    pause & exit /b 1
+)
 
 if not exist "%ROOT%vendor\autoload.php" (
     echo  [!] Run setup.bat first!

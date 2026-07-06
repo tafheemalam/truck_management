@@ -8,11 +8,12 @@ export default function Login() {
   const navigate        = useNavigate();
   const location        = useLocation();
 
-  const [email,    setEmail]    = useState('');
-  const [password, setPassword] = useState('');
-  const [loading,  setLoading]  = useState(false);
-  const [error,    setError]    = useState('');
-  const [showPass, setShowPass] = useState(false);
+  const [email,      setEmail]      = useState('');
+  const [password,   setPassword]   = useState('');
+  const [loading,    setLoading]    = useState(false);
+  const [error,      setError]      = useState('');
+  const [errorCode,  setErrorCode]  = useState('');
+  const [showPass,   setShowPass]   = useState(false);
 
   // Redirect if already logged in
   React.useEffect(() => {
@@ -24,6 +25,7 @@ export default function Login() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setErrorCode('');
     if (!email || !password) {
       setError('Please enter your email and password.');
       return;
@@ -39,7 +41,9 @@ export default function Login() {
         navigate(userData.is_super_admin ? '/sa/dashboard' : '/dashboard', { replace: true });
       }
     } catch (err) {
-      const msg = err.userMessage || err.message || 'Login failed. Please try again.';
+      const code = err.response?.data?.error || '';
+      const msg  = err.userMessage || err.message || 'Login failed. Please try again.';
+      setErrorCode(code);
       setError(msg);
     } finally {
       setLoading(false);
@@ -54,7 +58,27 @@ export default function Login() {
         </div>
         <h2>TruckTracker</h2>
 
-        {error && (
+        {error && errorCode === 'SIGNUP_PENDING' && (
+          <div className="alert alert-info d-flex gap-2 align-items-start" role="alert">
+            <i className="bi bi-hourglass-split flex-shrink-0 mt-1" />
+            <div>
+              <div className="fw-semibold mb-1">Request Pending Approval</div>
+              <small>{error}</small>
+            </div>
+          </div>
+        )}
+
+        {error && errorCode === 'SIGNUP_REJECTED' && (
+          <div className="alert alert-warning d-flex gap-2 align-items-start" role="alert">
+            <i className="bi bi-slash-circle flex-shrink-0 mt-1" />
+            <div>
+              <div className="fw-semibold mb-1">Access Not Approved</div>
+              <small>{error}</small>
+            </div>
+          </div>
+        )}
+
+        {error && !errorCode && (
           <div className="alert alert-danger d-flex align-items-center gap-2" role="alert">
             <i className="bi bi-exclamation-triangle-fill flex-shrink-0" />
             <span>{error}</span>

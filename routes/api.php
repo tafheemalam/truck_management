@@ -21,10 +21,10 @@ use App\Http\Controllers\PublicController;
 |--------------------------------------------------------------------------
 */
 
-Route::post('/auth/login',          [AuthController::class, 'login']);
-Route::post('/register',            [PublicController::class, 'register']);
-Route::post('/payment-intent',      [PublicController::class, 'paymentIntent']);
-Route::get('/pricing-tiers-public', [PublicController::class, 'pricingTiers']);
+Route::middleware('throttle:5,1')->post('/auth/login', [AuthController::class, 'login']);
+Route::middleware('throttle:3,1')->post('/register',   [PublicController::class, 'register']);
+Route::middleware('throttle:10,1')->post('/payment-intent', [PublicController::class, 'paymentIntent']);
+Route::middleware('throttle:30,1')->get('/pricing-tiers-public', [PublicController::class, 'pricingTiers']);
 
 /*
 |--------------------------------------------------------------------------

@@ -35,15 +35,21 @@
                 <?php endif; ?>
             </p>
 
-            <p>Here are your login credentials:</p>
+            <p>Here are your login details:</p>
 
             <div class="credentials">
                 <p><strong>Login URL:</strong> <a href="<?php echo e($loginUrl); ?>"><?php echo e($loginUrl); ?></a></p>
                 <p><strong>Email:</strong> <?php echo e($loginEmail); ?></p>
-                <p><strong>Temp Password:</strong> <?php echo e($tempPassword); ?></p>
+                <?php if($usedOwnPassword): ?>
+                    <p><strong>Password:</strong> Use the password you set when submitting your request.</p>
+                <?php else: ?>
+                    <p><strong>Temp Password:</strong> <?php echo e($tempPassword); ?></p>
+                <?php endif; ?>
             </div>
 
+            <?php if(!$usedOwnPassword): ?>
             <p class="warning">⚠ Please log in and change your password immediately.</p>
+            <?php endif; ?>
 
             <a href="<?php echo e($loginUrl); ?>" class="btn">Log In to TruckTracker</a>
 

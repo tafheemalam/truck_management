@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { shipmentService, api } from '../../api/client';
+import { formatDate } from '../../utils/format';
 import { useAuth } from '../../contexts/AuthContext';
 import StatusBadge from '../../components/common/StatusBadge';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
@@ -18,12 +19,7 @@ const STATUSES = [
 
 const PER_PAGE = 25;
 
-const fmtDate = (d) => {
-  if (!d) return '—';
-  const dt = new Date(d);
-  if (isNaN(dt)) return d;
-  return `${String(dt.getDate()).padStart(2,'0')}-${String(dt.getMonth()+1).padStart(2,'0')}-${dt.getFullYear()}`;
-};
+const fmtDate = (d) => formatDate(d) ?? '—';
 
 export default function ShipmentList() {
   const queryClient    = useQueryClient();

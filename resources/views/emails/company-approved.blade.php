@@ -35,15 +35,21 @@
                 @endif
             </p>
 
-            <p>Here are your login credentials:</p>
+            <p>Here are your login details:</p>
 
             <div class="credentials">
                 <p><strong>Login URL:</strong> <a href="{{ $loginUrl }}">{{ $loginUrl }}</a></p>
                 <p><strong>Email:</strong> {{ $loginEmail }}</p>
-                <p><strong>Temp Password:</strong> {{ $tempPassword }}</p>
+                @if($usedOwnPassword)
+                    <p><strong>Password:</strong> Use the password you set when submitting your request.</p>
+                @else
+                    <p><strong>Temp Password:</strong> {{ $tempPassword }}</p>
+                @endif
             </div>
 
+            @if(!$usedOwnPassword)
             <p class="warning">⚠ Please log in and change your password immediately.</p>
+            @endif
 
             <a href="{{ $loginUrl }}" class="btn">Log In to TruckTracker</a>
 

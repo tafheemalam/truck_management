@@ -183,10 +183,9 @@ class SignupController extends Controller
 
         return response()->json([
             'data' => [
-                'signup'        => $signup->fresh(),
-                'company'       => $company,
-                'admin_user'    => $adminUser->only(['id', 'first_name', 'last_name', 'email']),
-                'temp_password' => $tempPassword, // returned once for SA reference
+                'signup'     => $signup->fresh(),
+                'company'    => $company,
+                'admin_user' => $adminUser->only(['id', 'first_name', 'last_name', 'email']),
             ],
             'message' => 'Signup approved. Company and admin user created.',
         ]);

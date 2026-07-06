@@ -17,14 +17,42 @@ set "ROOT=%~dp0"
 set "TOOLS=%ROOT%tools"
 set "COMPOSER=%TOOLS%\composer.phar"
 set "NODE_DIR=%TOOLS%\node"
-set "NODE=%NODE_DIR%\node.exe"
-set "NPM=%NODE_DIR%\npm.cmd"
-set "PATH=%NODE_DIR%;%PATH%"
 
-:: ── Create tools directory ────────────────────────────────────
+:: ── Check for Node.js (system first, then portable fallback) ───
+node --version >nul 2>&1
+if not errorlevel 1 (
+    echo  [OK] System Node.js found
+    set "NPM=npm"
+    goto nodeready
+)
+if exist "%NODE_DIR%\node.exe" (
+    echo  [OK] Portable Node.js found
+    set "PATH=%NODE_DIR%;%PATH%"
+    set "NPM=%NODE_DIR%\npm.cmd"
+    goto nodeready
+)
+echo  [*] Downloading Node.js 20 LTS portable...
+set "NODE_ZIP=%TOOLS%\node.zip"
+set "NODE_VER=node-v20.18.2-win-x64"
+if not exist "%TOOLS%" mkdir "%TOOLS%"
+curl -sL "https://nodejs.org/dist/v20.18.2/node-v20.18.2-win-x64.zip" -o "%NODE_ZIP%"
+if errorlevel 1 (
+    echo  [ERROR] Failed to download Node.js. Check internet connection.
+    pause & exit /b 1
+)
+echo  [*] Extracting Node.js...
+powershell -Command "Expand-Archive -Path '%NODE_ZIP%' -DestinationPath '%TOOLS%' -Force"
+rename "%TOOLS%\%NODE_VER%" node
+del "%NODE_ZIP%"
+set "PATH=%NODE_DIR%;%PATH%"
+set "NPM=%NODE_DIR%\npm.cmd"
+echo  [OK] Node.js ready
+:nodeready
+
+:: ── Create tools directory ─────────────────────────────────────
 if not exist "%TOOLS%" mkdir "%TOOLS%"
 
-:: ── Download Composer ─────────────────────────────────────────
+:: ── Download Composer ──────────────────────────────────────────
 if not exist "%COMPOSER%" (
     echo  [*] Downloading Composer...
     curl -sL "https://getcomposer.org/composer.phar" -o "%COMPOSER%"
@@ -37,26 +65,7 @@ if not exist "%COMPOSER%" (
     echo  [OK] Composer already present
 )
 
-:: ── Download Node.js portable ─────────────────────────────────
-if not exist "%NODE%" (
-    echo  [*] Downloading Node.js 20 LTS portable...
-    set "NODE_ZIP=%TOOLS%\node.zip"
-    set "NODE_VER=node-v20.18.2-win-x64"
-    curl -sL "https://nodejs.org/dist/v20.18.2/node-v20.18.2-win-x64.zip" -o "!NODE_ZIP!"
-    if errorlevel 1 (
-        echo  [ERROR] Failed to download Node.js. Check internet connection.
-        pause & exit /b 1
-    )
-    echo  [*] Extracting Node.js...
-    powershell -Command "Expand-Archive -Path '!NODE_ZIP!' -DestinationPath '%TOOLS%' -Force"
-    rename "%TOOLS%\!NODE_VER!" node
-    del "!NODE_ZIP!"
-    echo  [OK] Node.js ready
-) else (
-    echo  [OK] Node.js already present
-)
-
-:: ── Start MySQL ───────────────────────────────────────────────
+:: ── Start MySQL ────────────────────────────────────────────────
 "%MYSQLADMIN%" -u root status >nul 2>&1
 if not errorlevel 1 goto mysqlready
 echo  [*] Starting MySQL...
@@ -68,7 +77,7 @@ if errorlevel 1 goto waitmysql
 :mysqlready
 echo  [OK] MySQL ready
 
-:: ── Install PHP dependencies ──────────────────────────────────
+:: ── Install PHP dependencies ───────────────────────────────────
 if not exist "%ROOT%vendor\autoload.php" (
     echo  [*] Installing PHP dependencies (this takes a few minutes)...
     cd /d "%ROOT%"
@@ -83,7 +92,7 @@ if not exist "%ROOT%vendor\autoload.php" (
     echo  [OK] PHP dependencies already installed
 )
 
-:: ── Set up .env ───────────────────────────────────────────────
+:: ── Set up .env ────────────────────────────────────────────────
 if not exist "%ROOT%.env" (
     copy "%ROOT%.env.example" "%ROOT%.env" >nul
     echo  [OK] .env created from .env.example
@@ -93,7 +102,7 @@ if not exist "%ROOT%.env" (
     echo  [OK] .env already exists
 )
 
-:: ── Run database migrations & seeding ────────────────────────
+:: ── Run database migrations & seeding ─────────────────────────
 echo  [*] Running database migrations...
 "%PHP%" "%ROOT%artisan" migrate --seed --force
 if errorlevel 1 (
@@ -102,7 +111,7 @@ if errorlevel 1 (
 )
 echo  [OK] Database ready
 
-:: ── Install JS dependencies ───────────────────────────────────
+:: ── Install JS dependencies ────────────────────────────────────
 if not exist "%ROOT%node_modules" (
     echo  [*] Installing JS dependencies (this takes a few minutes)...
     cd /d "%ROOT%"
@@ -116,7 +125,7 @@ if not exist "%ROOT%node_modules" (
     echo  [OK] JS dependencies already installed
 )
 
-:: ── Build React frontend ──────────────────────────────────────
+:: ── Build React frontend ───────────────────────────────────────
 echo  [*] Building React frontend...
 cd /d "%ROOT%"
 "%NPM%" run build

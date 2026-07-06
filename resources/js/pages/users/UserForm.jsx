@@ -15,16 +15,32 @@ const EMPTY_FORM = {
   password:   '',
 };
 
+function checkPassword(pwd) {
+  return {
+    length:  pwd.length >= 8,
+    upper:   /[A-Z]/.test(pwd),
+    special: /[^A-Za-z0-9]/.test(pwd),
+  };
+}
+
+function strengthLevel(checks) {
+  const met = Object.values(checks).filter(Boolean).length;
+  if (met <= 1) return { score: 33, label: 'Weak',   color: 'danger'  };
+  if (met === 2) return { score: 66, label: 'Fair',   color: 'warning' };
+  return              { score: 100, label: 'Strong', color: 'success' };
+}
+
 export default function UserForm() {
   const { id }      = useParams();
   const navigate    = useNavigate();
   const queryClient = useQueryClient();
   const isEdit      = Boolean(id);
 
-  const [form,     setForm]     = useState(EMPTY_FORM);
-  const [showPass, setShowPass] = useState(false);
+  const [form,            setForm]            = useState(EMPTY_FORM);
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPass,        setShowPass]        = useState(false);
+  const [showConfirm,     setShowConfirm]     = useState(false);
 
-  // Fetch user on edit
   const { data: userData, isLoading: userLoading } = useQuery({
     queryKey: ['user', id],
     queryFn:  () => userService.list().then((d) => {
@@ -34,7 +50,6 @@ export default function UserForm() {
     enabled: isEdit,
   });
 
-  // Fetch roles
   const { data: rolesData } = useQuery({
     queryKey: ['roles'],
     queryFn:  () => roleService.list(),
@@ -52,6 +67,7 @@ export default function UserForm() {
         status:     userData.status     || 'active',
         password:   '',
       });
+      setConfirmPassword('');
     }
   }, [userData]);
 
@@ -76,14 +92,42 @@ export default function UserForm() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!isEdit && !form.password) {
-      toast.error('Password is required when creating a user.');
-      return;
+
+    const settingPassword = !isEdit || form.password.length > 0;
+
+    if (settingPassword) {
+      if (!form.password) {
+        toast.error('Password is required.');
+        return;
+      }
+      const checks = checkPassword(form.password);
+      if (!checks.length) {
+        toast.error('Password must be at least 8 characters.');
+        return;
+      }
+      if (!checks.upper) {
+        toast.error('Password must contain at least one capital letter.');
+        return;
+      }
+      if (!checks.special) {
+        toast.error('Password must contain at least one special character.');
+        return;
+      }
+      if (form.password !== confirmPassword) {
+        toast.error('Passwords do not match.');
+        return;
+      }
     }
+
     mutation.mutate(form);
   };
 
   if (isEdit && userLoading) return <LoadingSpinner fullPage />;
+
+  const showPasswordSection = !isEdit || form.password.length > 0 || confirmPassword.length > 0;
+  const pwdChecks   = checkPassword(form.password);
+  const strength    = form.password.length > 0 ? strengthLevel(pwdChecks) : null;
+  const confirmMismatch = confirmPassword.length > 0 && form.password !== confirmPassword;
 
   return (
     <div>
@@ -92,10 +136,7 @@ export default function UserForm() {
           <i className={`bi ${isEdit ? 'bi-person-gear' : 'bi-person-plus'} me-2 text-primary`} />
           {isEdit ? 'Edit User' : 'Add User'}
         </h1>
-        <button
-          className="btn btn-outline-secondary"
-          onClick={() => navigate('/users')}
-        >
+        <button className="btn btn-outline-secondary" onClick={() => navigate('/users')}>
           <i className="bi bi-arrow-left me-2" />
           Cancel
         </button>
@@ -193,7 +234,9 @@ export default function UserForm() {
                       <option value="inactive">Inactive</option>
                     </select>
                   </div>
-                  <div className="col-12">
+
+                  {/* Password */}
+                  <div className="col-md-6">
                     <label className="form-label fw-semibold">
                       Password {!isEdit && <span className="text-danger">*</span>}
                       {isEdit && <span className="text-muted ms-1" style={{ fontSize: '0.8rem' }}>(leave blank to keep current)</span>}
@@ -205,9 +248,8 @@ export default function UserForm() {
                         name="password"
                         value={form.password}
                         onChange={handleChange}
-                        placeholder={isEdit ? 'Leave blank to keep current password' : 'Set a secure password'}
+                        placeholder={isEdit ? 'Leave blank to keep current' : 'Set a secure password'}
                         required={!isEdit}
-                        minLength={8}
                       />
                       <button
                         type="button"
@@ -218,10 +260,72 @@ export default function UserForm() {
                         <i className={`bi ${showPass ? 'bi-eye-slash' : 'bi-eye'}`} />
                       </button>
                     </div>
-                    {!isEdit && (
-                      <div className="form-text">Minimum 8 characters.</div>
+
+                    {/* Strength bar */}
+                    {strength && (
+                      <div className="mt-2">
+                        <div className="d-flex justify-content-between align-items-center mb-1">
+                          <span style={{ fontSize: '0.75rem' }} className="text-muted">Strength</span>
+                          <span style={{ fontSize: '0.75rem' }} className={`fw-semibold text-${strength.color}`}>{strength.label}</span>
+                        </div>
+                        <div className="progress" style={{ height: 5 }}>
+                          <div
+                            className={`progress-bar bg-${strength.color}`}
+                            style={{ width: `${strength.score}%`, transition: 'width 0.3s' }}
+                          />
+                        </div>
+                      </div>
                     )}
                   </div>
+
+                  {/* Confirm Password */}
+                  <div className="col-md-6">
+                    <label className="form-label fw-semibold">
+                      Confirm Password {!isEdit && <span className="text-danger">*</span>}
+                    </label>
+                    <div className="input-group">
+                      <input
+                        type={showConfirm ? 'text' : 'password'}
+                        className={`form-control ${confirmMismatch ? 'is-invalid' : confirmPassword.length > 0 && !confirmMismatch ? 'is-valid' : ''}`}
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        placeholder="Re-enter password"
+                        required={!isEdit}
+                        disabled={!isEdit && form.password.length === 0}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-outline-secondary"
+                        onClick={() => setShowConfirm((v) => !v)}
+                        tabIndex={-1}
+                      >
+                        <i className={`bi ${showConfirm ? 'bi-eye-slash' : 'bi-eye'}`} />
+                      </button>
+                      {confirmMismatch && (
+                        <div className="invalid-feedback">Passwords do not match.</div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Password policy checklist */}
+                  {form.password.length > 0 && (
+                    <div className="col-12">
+                      <div className="d-flex flex-wrap gap-3" style={{ fontSize: '0.8rem' }}>
+                        <span className={pwdChecks.length ? 'text-success' : 'text-muted'}>
+                          <i className={`bi ${pwdChecks.length ? 'bi-check-circle-fill' : 'bi-circle'} me-1`} />
+                          8+ characters
+                        </span>
+                        <span className={pwdChecks.upper ? 'text-success' : 'text-muted'}>
+                          <i className={`bi ${pwdChecks.upper ? 'bi-check-circle-fill' : 'bi-circle'} me-1`} />
+                          1 capital letter
+                        </span>
+                        <span className={pwdChecks.special ? 'text-success' : 'text-muted'}>
+                          <i className={`bi ${pwdChecks.special ? 'bi-check-circle-fill' : 'bi-circle'} me-1`} />
+                          1 special character
+                        </span>
+                      </div>
+                    </div>
+                  )}
 
                   <div className="col-12 d-flex gap-2 justify-content-end mt-2">
                     <button
