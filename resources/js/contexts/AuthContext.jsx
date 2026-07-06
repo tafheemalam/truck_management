@@ -30,13 +30,26 @@ export function AuthProvider({ children }) {
   }, []);
 
   const login = useCallback(async (credentials) => {
-    const data = await authService.login(credentials);
-    // Expect { token, user } from the API
-    const { token: newToken, user: userData } = data;
+    const result = await authService.login(credentials);
+
+    // 2FA required — return as-is so Login.jsx can handle the next step
+    if (result.error === 'REQUIRES_2FA') {
+      return result;
+    }
+
+    // Normal success: { data: { token, user } }
+    const { token: newToken, user: userData } = result.data;
     localStorage.setItem('tt_token', newToken);
     setToken(newToken);
     setUser(userData);
     return userData;
+  }, []);
+
+  // Called after successful 2FA verification to complete the session
+  const completeLogin = useCallback((newToken, userData) => {
+    localStorage.setItem('tt_token', newToken);
+    setToken(newToken);
+    setUser(userData);
   }, []);
 
   const logout = useCallback(async () => {
@@ -79,6 +92,7 @@ export function AuthProvider({ children }) {
     user,
     token,
     login,
+    completeLogin,
     logout,
     isLoading,
     isAuthenticated,

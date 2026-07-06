@@ -3,10 +3,13 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\Signup;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
@@ -21,11 +24,23 @@ class AuthController extends Controller
             'password' => ['required', 'string'],
         ]);
 
+        // Per-email lockout: max 10 attempts in 15 minutes
+        $throttleKey = 'login:' . Str::lower($request->email);
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 10)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+            return response()->json([
+                'message' => 'Too many login attempts. Please try again in ' . ceil($seconds / 60) . ' minute(s).',
+                'error'   => 'TOO_MANY_ATTEMPTS',
+            ], 429);
+        }
+
         $user = User::with('role', 'company')
             ->where('email', $request->email)
             ->first();
 
         if (! $user || ! Hash::check($request->password, $user->password)) {
+            RateLimiter::hit($throttleKey, 900); // 15-minute window
             $signup = Signup::where('email', $request->email)
                 ->orderBy('created_at', 'desc')
                 ->first();
@@ -84,11 +99,26 @@ class AuthController extends Controller
             }
         }
 
+        // Clear failed-attempt counter on successful login
+        RateLimiter::clear($throttleKey);
+
         // Update last login
         $user->update(['last_login' => now()]);
 
         // Revoke all previous tokens — one active session per user
         $user->tokens()->delete();
+
+        // 2FA required — issue a short-lived pending token instead of a real one
+        if ($user->two_factor_enabled) {
+            $pendingToken = $user->createToken('2fa_pending', ['*'], now()->addMinutes(5))->plainTextToken;
+
+            return response()->json([
+                'error'         => 'REQUIRES_2FA',
+                'pending_token' => $pendingToken,
+            ]);
+        }
+
+        ActivityLog::record($request, 'login', 'user', $user->id, ['email' => $user->email]);
 
         $token = $user->createToken('auth_token')->plainTextToken;
 
@@ -108,7 +138,9 @@ class AuthController extends Controller
      */
     public function logout(Request $request)
     {
-        $request->user()->currentAccessToken()->delete();
+        $user = $request->user();
+        ActivityLog::record($request, 'logout', 'user', $user->id, ['email' => $user->email]);
+        $user->currentAccessToken()->delete();
 
         return response()->json(['message' => 'Logged out successfully.']);
     }
@@ -148,9 +180,10 @@ class AuthController extends Controller
             'role_id'        => $user->role_id,
             'role_name'      => optional($user->role)->name,
             'role_level'     => $user->role_level,
-            'is_super_admin' => $user->is_super_admin,
-            'last_login'     => $user->last_login,
-            'permissions'    => $permissions,
+            'is_super_admin'     => $user->is_super_admin,
+            'last_login'         => $user->last_login,
+            'two_factor_enabled' => $user->two_factor_enabled,
+            'permissions'        => $permissions,
         ];
     }
 }

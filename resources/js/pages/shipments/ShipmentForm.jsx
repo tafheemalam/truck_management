@@ -58,7 +58,7 @@ export default function ShipmentForm() {
 
   useEffect(() => {
     if (shipmentData) {
-      const s = shipmentData.shipment || shipmentData;
+      const s = shipmentData?.data ?? shipmentData?.shipment ?? shipmentData ?? {};
       setExistingOrderNo(s.order_no || '');
       setForm({
         driver_name:       s.driver_name       || '',
@@ -67,8 +67,9 @@ export default function ShipmentForm() {
         truck_no:          s.truck_no          || '',
         trailer_no:        s.trailer_no        || '',
         weight:            s.weight            ?? '',
-        pickup_date:       s.pickup_date       || '',
-        delivery_date:     s.delivery_date     || '',
+        // Slice to YYYY-MM-DD — API may return full ISO datetime string
+        pickup_date:       s.pickup_date   ? String(s.pickup_date).substring(0, 10)   : '',
+        delivery_date:     s.delivery_date ? String(s.delivery_date).substring(0, 10) : '',
         pickup_location:   s.pickup_location   || '',
         delivery_location: s.delivery_location || '',
         summary:           s.summary           || '',
@@ -77,7 +78,8 @@ export default function ShipmentForm() {
         total_pay:         s.total_pay         ?? '',
         total_miles:       s.total_miles       ?? '',
         status:            s.status            || 'Open',
-        assigned_to:       s.assigned_to       || '',
+        // assigned_to is eager-loaded as an object; extract the id for the form
+        assigned_to: (typeof s.assigned_to === 'object' ? s.assigned_to?.id : s.assigned_to) ?? '',
       });
     }
   }, [shipmentData]);

@@ -5,8 +5,10 @@ import Layout from './components/Layout/Layout';
 import LoadingSpinner from './components/common/LoadingSpinner';
 
 // Auth pages
-import Login    from './pages/auth/Login';
-import Register from './pages/auth/Register';
+import Login          from './pages/auth/Login';
+import Register       from './pages/auth/Register';
+import ForgotPassword from './pages/auth/ForgotPassword';
+import ResetPassword  from './pages/auth/ResetPassword';
 
 // Company user pages
 import Dashboard        from './pages/Dashboard';
@@ -25,6 +27,7 @@ import Companies    from './pages/superadmin/Companies';
 import Signups      from './pages/superadmin/Signups';
 import PricingTiers from './pages/superadmin/PricingTiers';
 import Discounts    from './pages/superadmin/Discounts';
+import Security     from './pages/superadmin/Security';
 
 // ── Route guards ───────────────────────────────────────────────
 
@@ -94,8 +97,10 @@ export default function App() {
       <Route path="/" element={<RootRedirect />} />
 
       {/* Public routes — redirect to dashboard if already logged in */}
-      <Route path="/login"    element={<PublicRoute><Login /></PublicRoute>} />
-      <Route path="/register" element={<PublicRoute><Register /></PublicRoute>} />
+      <Route path="/login"           element={<PublicRoute><Login /></PublicRoute>} />
+      <Route path="/register"        element={<PublicRoute><Register /></PublicRoute>} />
+      <Route path="/forgot-password" element={<PublicRoute><ForgotPassword /></PublicRoute>} />
+      <Route path="/reset-password"  element={<PublicRoute><ResetPassword /></PublicRoute>} />
 
       {/* Protected routes inside Layout shell */}
       <Route element={<ProtectedRoute><Layout /></ProtectedRoute>}>
@@ -114,11 +119,12 @@ export default function App() {
         <Route path="/reports"               element={<CompanyRoute menuKey="reports"><Reports /></CompanyRoute>} />
 
         {/* Super Admin routes */}
-        <Route path="/sa/dashboard" element={<SARoute><SaDashboard /></SARoute>} />
-        <Route path="/sa/signups"   element={<SARoute><Signups /></SARoute>} />
-        <Route path="/sa/companies" element={<SARoute><Companies /></SARoute>} />
+        <Route path="/sa/dashboard"    element={<SARoute><SaDashboard /></SARoute>} />
+        <Route path="/sa/signups"      element={<SARoute><Signups /></SARoute>} />
+        <Route path="/sa/companies"    element={<SARoute><Companies /></SARoute>} />
         <Route path="/sa/pricing-tiers" element={<SARoute><PricingTiers /></SARoute>} />
-        <Route path="/sa/discounts" element={<SARoute><Discounts /></SARoute>} />
+        <Route path="/sa/discounts"    element={<SARoute><Discounts /></SARoute>} />
+        <Route path="/sa/security"     element={<SARoute><Security /></SARoute>} />
       </Route>
 
       {/* Catch-all — redirect unknown paths to root */}

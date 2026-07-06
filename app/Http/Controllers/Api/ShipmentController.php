@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\Shipment;
 use App\Models\ShipmentStatusHistory;
 use Illuminate\Http\Request;
@@ -99,6 +100,11 @@ class ShipmentController extends Controller
 
         $shipment = Shipment::create($validated);
 
+        ActivityLog::record($request, 'create', 'shipment', $shipment->id, [
+            'order_no' => $shipment->order_no,
+            'driver'   => $shipment->driver_name,
+        ]);
+
         // Log initial status
         ShipmentStatusHistory::create([
             'shipment_id' => $shipment->id,
@@ -185,6 +191,12 @@ class ShipmentController extends Controller
     public function destroy(Request $request, int $id)
     {
         $shipment = Shipment::forCompany($request->user()->company_id)->findOrFail($id);
+
+        ActivityLog::record($request, 'delete', 'shipment', $shipment->id, [
+            'order_no' => $shipment->order_no,
+            'driver'   => $shipment->driver_name,
+            'status'   => $shipment->status,
+        ]);
 
         $shipment->statusHistory()->delete();
         $shipment->delete();

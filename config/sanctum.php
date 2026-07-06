@@ -50,7 +50,7 @@ return [
     |
     */
 
-    'expiration' => null,
+    'expiration' => env('SANCTUM_TOKEN_EXPIRY', 10080), // 7 days in minutes
 
     /*
     |--------------------------------------------------------------------------

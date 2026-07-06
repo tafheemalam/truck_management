@@ -68,9 +68,19 @@ export const api = {
 // API wraps in { data: { token, user } } → unwrap to { token, user }
 // ============================================================
 export const authService = {
-  login:   (credentials) => client.post('/auth/login', credentials).then((r) => r.data.data),
-  logout:  ()            => client.post('/auth/logout').then((r) => r.data),
-  getUser: ()            => client.get('/auth/user').then((r) => r.data.data),
+  login:          (credentials) => client.post('/auth/login', credentials).then((r) => r.data),
+  logout:         ()            => client.post('/auth/logout').then((r) => r.data),
+  getUser:        ()            => client.get('/auth/user').then((r) => r.data.data),
+  forgotPassword: (data)        => client.post('/auth/forgot-password', data).then((r) => r.data),
+  resetPassword:  (data)        => client.post('/auth/reset-password', data).then((r) => r.data),
+
+  // 2FA
+  twoFactorSetup:    ()            => client.get('/auth/2fa/setup').then((r) => r.data.data),
+  twoFactorEnable:   (data)        => client.post('/auth/2fa/enable', data).then((r) => r.data),
+  twoFactorDisable:  (data)        => client.post('/auth/2fa/disable', data).then((r) => r.data),
+  twoFactorVerify:   (data, token) => client.post('/auth/2fa/verify', data, {
+    headers: { Authorization: `Bearer ${token}` },
+  }).then((r) => r.data.data),
 };
 
 // ============================================================

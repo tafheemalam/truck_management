@@ -13,6 +13,8 @@ use App\Http\Controllers\SuperAdmin\CompanyController;
 use App\Http\Controllers\SuperAdmin\SignupController;
 use App\Http\Controllers\SuperAdmin\PricingTierController;
 use App\Http\Controllers\SuperAdmin\DiscountController;
+use App\Http\Controllers\Auth\PasswordResetController;
+use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\PublicController;
 
 /*
@@ -21,7 +23,9 @@ use App\Http\Controllers\PublicController;
 |--------------------------------------------------------------------------
 */
 
-Route::middleware('throttle:5,1')->post('/auth/login', [AuthController::class, 'login']);
+Route::middleware('throttle:5,1')->post('/auth/login',          [AuthController::class,       'login']);
+Route::middleware('throttle:5,1')->post('/auth/forgot-password', [PasswordResetController::class, 'forgotPassword']);
+Route::middleware('throttle:5,1')->post('/auth/reset-password',  [PasswordResetController::class, 'resetPassword']);
 Route::middleware('throttle:3,1')->post('/register',   [PublicController::class, 'register']);
 Route::middleware('throttle:10,1')->post('/payment-intent', [PublicController::class, 'paymentIntent']);
 Route::middleware('throttle:30,1')->get('/pricing-tiers-public', [PublicController::class, 'pricingTiers']);
@@ -37,6 +41,12 @@ Route::middleware('auth:sanctum')->group(function () {
     // Auth
     Route::post('/auth/logout', [AuthController::class, 'logout']);
     Route::get('/auth/user',    [AuthController::class, 'user']);
+
+    // 2FA — also accessible with a 2fa_pending token (for verify)
+    Route::post('/auth/2fa/verify',  [TwoFactorController::class, 'verify']);
+    Route::get('/auth/2fa/setup',    [TwoFactorController::class, 'setup']);
+    Route::post('/auth/2fa/enable',  [TwoFactorController::class, 'enable']);
+    Route::post('/auth/2fa/disable', [TwoFactorController::class, 'disable']);
 
     /*
     |----------------------------------------------------------------------

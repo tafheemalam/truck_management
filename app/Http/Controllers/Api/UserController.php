@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -73,6 +74,11 @@ class UserController extends Controller
             'created_by' => $currentUser->id,
         ]);
 
+        ActivityLog::record($request, 'create', 'user', $user->id, [
+            'email' => $user->email,
+            'role'  => $user->role?->name,
+        ]);
+
         return response()->json([
             'data'    => $user->load('role:id,name,level'),
             'message' => 'User created successfully.',
@@ -126,6 +132,11 @@ class UserController extends Controller
 
         $user->update($validated);
 
+        ActivityLog::record($request, 'update', 'user', $user->id, [
+            'email'          => $user->email,
+            'password_reset' => isset($validated['password']),
+        ]);
+
         return response()->json([
             'data'    => $user->fresh()->load('role:id,name,level'),
             'message' => 'User updated successfully.',
@@ -147,6 +158,11 @@ class UserController extends Controller
                 'error'   => 'CANNOT_DELETE_SELF',
             ], 422);
         }
+
+        ActivityLog::record($request, 'delete', 'user', $user->id, [
+            'email' => $user->email,
+            'name'  => $user->full_name,
+        ]);
 
         $user->tokens()->delete();
         $user->delete();

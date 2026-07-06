@@ -8,6 +8,7 @@ const SA_MENU = [
   { to: '/sa/pricing-tiers', icon: 'bi-box-seam',       label: 'Packages' },
   { to: '/sa/discounts',     icon: 'bi-tag',            label: 'Discount Tokens' },
   { to: '/sa/companies',     icon: 'bi-building',       label: 'Companies' },
+  { to: '/sa/security',      icon: 'bi-shield-lock',    label: 'Security' },
 ];
 
 const COMPANY_MENU = [

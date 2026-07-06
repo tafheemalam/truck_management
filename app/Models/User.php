@@ -22,11 +22,14 @@ class User extends Authenticatable
         'status',
         'last_login',
         'created_by',
+        'two_factor_secret',
+        'two_factor_enabled',
     ];
 
     protected $hidden = [
         'password',
         'remember_token',
+        'two_factor_secret', // never expose the encrypted TOTP secret in API responses
     ];
 
     protected $appends = [
