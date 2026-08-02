@@ -20,12 +20,12 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>TruckTracker</h1>
+            <h1>Cargo Booking</h1>
         </div>
         <div class="body">
             <p>Hello {{ $user->full_name }},</p>
 
-            <p>We received a request to reset the password for your TruckTracker account. Click the button below to set a new password.</p>
+            <p>We received a request to reset the password for your Cargo Booking account. Click the button below to set a new password.</p>
 
             <div class="btn-wrap">
                 <a href="{{ $resetUrl }}" class="btn">Reset My Password</a>
@@ -39,11 +39,11 @@
             <div class="url-fallback">{{ $resetUrl }}</div>
 
             <p style="margin-top: 24px;">
-                The TruckTracker Team
+                The Cargo Booking Team
             </p>
         </div>
         <div class="footer">
-            &copy; {{ date('Y') }} TruckTracker. All rights reserved.
+            &copy; {{ date('Y') }} Cargo Booking. All rights reserved.
         </div>
     </div>
 </body>

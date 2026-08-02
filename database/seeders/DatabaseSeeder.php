@@ -147,12 +147,12 @@ class DatabaseSeeder extends Seeder
             'role_id'    => $saRoleId,
             'first_name' => 'Super',
             'last_name'  => 'Admin',
-            'email'      => 'superadmin@trucktracker.com',
+            'email'      => 'superadmin@cargobooking.com',
             'password'   => Hash::make('Admin@123'),
             'status'     => 'active',
         ]);
 
         $this->command->info('Database seeded successfully.');
-        $this->command->info('Super Admin: superadmin@trucktracker.com / Admin@123');
+        $this->command->info('Super Admin: superadmin@cargobooking.com / Admin@123');
     }
 }

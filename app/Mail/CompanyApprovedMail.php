@@ -25,7 +25,7 @@ class CompanyApprovedMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Welcome to TruckTracker — Your Account is Ready',
+            subject: 'Welcome to Cargo Booking — Your Account is Ready',
         );
     }
 

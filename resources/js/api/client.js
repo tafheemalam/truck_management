@@ -151,12 +151,24 @@ export const saService = {
 };
 
 // ============================================================
+// MESSAGE SERVICE
+// ============================================================
+export const messageService = {
+  list:   (shipmentId) =>
+    client.get('/messages', { params: shipmentId ? { shipment_id: shipmentId } : {} }).then((r) => r.data),
+  send:   (formData)   =>
+    client.post('/messages', formData, { headers: { 'Content-Type': 'multipart/form-data' } }).then((r) => r.data),
+  delete: (id)         => client.delete(`/messages/${id}`).then((r) => r.data),
+};
+
+// ============================================================
 // PUBLIC SERVICE (no auth required)
 // ============================================================
 export const publicService = {
-  register:           (data) => client.post('/register', data).then((r) => r.data),
-  getPricingTiers:    ()     => client.get('/pricing-tiers-public').then((r) => r.data),
-  createPaymentIntent:(data) => client.post('/payment-intent', data).then((r) => r.data),
+  register:           (data)    => client.post('/register', data).then((r) => r.data),
+  getPricingTiers:    ()        => client.get('/pricing-tiers-public').then((r) => r.data),
+  createPaymentIntent:(data)    => client.post('/payment-intent', data).then((r) => r.data),
+  checkEmail:         (email)   => client.post('/check-email', { email }).then((r) => r.data),
 };
 
 export default client;

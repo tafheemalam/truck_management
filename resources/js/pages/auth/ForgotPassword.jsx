@@ -30,7 +30,7 @@ export default function ForgotPassword() {
         <div className="auth-logo">
           <i className="bi bi-truck-front-fill" />
         </div>
-        <h2>TruckTracker</h2>
+        <h2>Cargo Booking</h2>
 
         {sent ? (
           <div className="text-center">

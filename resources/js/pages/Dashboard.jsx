@@ -72,7 +72,7 @@ export default function Dashboard() {
     labels: months.map((m) => m.label),
     datasets: [
       {
-        label:           'Shipments',
+        label:           'Issues',
         data:            months.map((m) => m.shipments),
         backgroundColor: 'rgba(13, 110, 253, 0.7)',
         borderRadius:    6,
@@ -95,12 +95,12 @@ export default function Dashboard() {
     responsive: true,
     interaction: { mode: 'index', intersect: false },
     scales: {
-      y:  { type: 'linear', position: 'left',  title: { display: true, text: 'Shipments' } },
+      y:  { type: 'linear', position: 'left',  title: { display: true, text: 'Issues' } },
       y1: { type: 'linear', position: 'right', title: { display: true, text: 'Revenue ($)' }, grid: { drawOnChartArea: false } },
     },
     plugins: {
       legend: { position: 'top' },
-      title:  { display: true, text: 'Shipments & Revenue — Last 6 Months' },
+      title:  { display: true, text: 'Issues & Revenue — Last 6 Months' },
     },
   };
 
@@ -136,7 +136,7 @@ export default function Dashboard() {
         </h1>
         <Link to="/shipments/new" className="btn btn-primary">
           <i className="bi bi-plus-lg me-2" />
-          New Shipment
+          New Issue
         </Link>
       </div>
 
@@ -145,7 +145,7 @@ export default function Dashboard() {
         <StatCard
           icon="bi-truck"
           value={stats.active_shipments}
-          label="Active Shipments"
+          label="Active Issues"
           colorClass="primary"
         />
         <StatCard
@@ -210,10 +210,10 @@ export default function Dashboard() {
             </div>
             <div className="p-3 d-flex flex-column gap-2">
               <Link to="/shipments/new" className="btn btn-outline-primary text-start d-flex align-items-center gap-2">
-                <i className="bi bi-plus-circle" /> New Shipment
+                <i className="bi bi-plus-circle" /> New Issue
               </Link>
               <Link to="/shipments" className="btn btn-outline-secondary text-start d-flex align-items-center gap-2">
-                <i className="bi bi-list-ul" /> All Shipments
+                <i className="bi bi-list-ul" /> All Issues
               </Link>
               <Link to="/reports" className="btn btn-outline-secondary text-start d-flex align-items-center gap-2">
                 <i className="bi bi-file-earmark-bar-graph" /> Run Report
@@ -230,7 +230,7 @@ export default function Dashboard() {
           <div className="content-card">
             <div className="card-header-custom d-flex justify-content-between align-items-center">
               <span>
-                <i className="bi bi-clock-history me-1" /> Recent Shipments
+                <i className="bi bi-clock-history me-1" /> Recent Issues
               </span>
               <Link to="/shipments" className="btn btn-sm btn-outline-primary">
                 View All
@@ -252,7 +252,7 @@ export default function Dashboard() {
                   {recent.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="text-center text-muted py-4">
-                        No recent shipments found
+                        No recent issues found
                       </td>
                     </tr>
                   ) : (

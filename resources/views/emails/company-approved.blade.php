@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Welcome to TruckTracker</title>
+    <title>Welcome to Cargo Booking</title>
     <style>
         body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; margin: 0; padding: 0; background: #f5f5f5; }
         .container { max-width: 600px; margin: 30px auto; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
@@ -21,13 +21,13 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>TruckTracker</h1>
+            <h1>Cargo Booking</h1>
         </div>
         <div class="body">
             <p>Hello {{ $contactName }},</p>
 
             <p>
-                Great news! Your company <strong>{{ $companyName }}</strong> has been approved on TruckTracker.
+                Great news! Your company <strong>{{ $companyName }}</strong> has been approved on Cargo Booking.
                 @if($accountType === 'trial')
                     Your account has been set up as a <strong>free trial</strong>.
                 @else
@@ -51,16 +51,16 @@
             <p class="warning">⚠ Please log in and change your password immediately.</p>
             @endif
 
-            <a href="{{ $loginUrl }}" class="btn">Log In to TruckTracker</a>
+            <a href="{{ $loginUrl }}" class="btn">Log In to Cargo Booking</a>
 
             <p style="margin-top: 24px;">
                 If you have any questions, please contact our support team.
             </p>
 
-            <p>Welcome aboard!<br>The TruckTracker Team</p>
+            <p>Welcome aboard!<br>The Cargo Booking Team</p>
         </div>
         <div class="footer">
-            &copy; {{ date('Y') }} TruckTracker. All rights reserved.
+            &copy; {{ date('Y') }} Cargo Booking. All rights reserved.
         </div>
     </div>
 </body>

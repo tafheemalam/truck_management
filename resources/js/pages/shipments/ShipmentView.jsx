@@ -59,7 +59,7 @@ export default function ShipmentView() {
   const deleteMutation = useMutation({
     mutationFn: () => shipmentService.delete(id),
     onSuccess: () => {
-      toast.success('Shipment deleted');
+      toast.success('Issue deleted');
       queryClient.invalidateQueries({ queryKey: ['shipments'] });
       navigate('/shipments');
     },
@@ -77,7 +77,7 @@ export default function ShipmentView() {
   if (isError) {
     return (
       <div className="alert alert-danger m-4">
-        Failed to load shipment.{' '}
+        Failed to load issue.{' '}
         <Link to="/shipments">Back to list</Link>
       </div>
     );
@@ -98,7 +98,7 @@ export default function ShipmentView() {
         <div>
           <h1 className="page-title">
             <i className="bi bi-truck me-2 text-primary" />
-            Shipment #{s.order_no || s.id}
+            Issue #{s.order_no || s.id}
           </h1>
           <div className="d-flex align-items-center gap-2 mt-1">
             <StatusBadge status={s.status} />
@@ -124,10 +124,13 @@ export default function ShipmentView() {
           <div className="content-card mb-4">
             <div className="card-header-custom">
               <i className="bi bi-info-circle" />
-              Shipment Details
+              Issue Details
             </div>
             <div className="p-4">
               <div className="row">
+                <div className="col-12 mb-3">
+                  <DetailRow label="Company Name" value={s.company?.name} />
+                </div>
                 <div className="col-md-6">
                   <DetailRow label="Order Number"      value={s.order_no} />
                   <DetailRow label="Load Number"       value={s.load_no} />
@@ -287,8 +290,8 @@ export default function ShipmentView() {
 
       <ConfirmModal
         show={showDelete}
-        title="Delete Shipment"
-        message={`Are you sure you want to delete shipment #${s.order_no || s.id}? This cannot be undone.`}
+        title="Delete Issue"
+        message={`Are you sure you want to delete issue #${s.order_no || s.id}? This cannot be undone.`}
         onConfirm={() => deleteMutation.mutate()}
         onCancel={() => setShowDelete(false)}
         loading={deleteMutation.isPending}

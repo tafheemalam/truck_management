@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { shipmentService, userService } from '../../api/client';
+import { useAuth } from '../../contexts/AuthContext';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 
 const STATUSES = [
@@ -36,6 +37,7 @@ export default function ShipmentForm() {
   const { id }      = useParams();
   const navigate    = useNavigate();
   const queryClient = useQueryClient();
+  const { user }    = useAuth();
   const isEdit      = Boolean(id);
 
   const [form, setForm] = useState(EMPTY_FORM);
@@ -93,7 +95,7 @@ export default function ShipmentForm() {
     mutationFn: (data) =>
       isEdit ? shipmentService.update(id, data) : shipmentService.create(data),
     onSuccess: (res) => {
-      toast.success(isEdit ? 'Shipment updated successfully' : 'Shipment created successfully');
+      toast.success(isEdit ? 'Issue updated successfully' : 'Issue created successfully');
       queryClient.invalidateQueries({ queryKey: ['shipments'] });
       if (isEdit) {
         queryClient.invalidateQueries({ queryKey: ['shipment', id] });
@@ -102,12 +104,29 @@ export default function ShipmentForm() {
       navigate(`/shipments/${newId}`);
     },
     onError: (err) => {
-      toast.error(err.userMessage || 'Failed to save shipment');
+      toast.error(err.userMessage || 'Failed to save issue');
     },
   });
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    const required = [
+      ['driver_name', 'Driver Name'],
+      ['broker_name', 'Broker Name'],
+      ['load_no',     'Load Number'],
+      ['truck_no',    'Truck Number'],
+      ['weight',      'Weight'],
+      ['total_pay',   'Total Pay'],
+      ['total_miles', 'Total Miles'],
+      ['summary',     'Summary'],
+      ['description', 'Description'],
+    ];
+    for (const [field, label] of required) {
+      if (!String(form[field]).trim()) {
+        toast.error(`${label} is required`);
+        return;
+      }
+    }
     mutation.mutate(form);
   };
 
@@ -118,7 +137,7 @@ export default function ShipmentForm() {
       <div className="page-header">
         <h1 className="page-title">
           <i className={`bi ${isEdit ? 'bi-pencil-square' : 'bi-plus-circle'} me-2 text-primary`} />
-          {isEdit ? 'Edit Shipment' : 'New Shipment'}
+          {isEdit ? 'Edit Issue' : 'New Issue'}
         </h1>
         <button
           className="btn btn-outline-secondary"
@@ -131,17 +150,27 @@ export default function ShipmentForm() {
 
       <form onSubmit={handleSubmit} noValidate>
         <div className="row g-4">
-          {/* Left column: Shipment details */}
+          {/* Left column: Issue details */}
           <div className="col-lg-7">
             <div className="content-card">
               <div className="card-header-custom">
                 <i className="bi bi-truck" />
-                Shipment Details
+                Issue Details
               </div>
               <div className="p-4">
                 <div className="row g-3">
+                  <div className="col-12">
+                    <label className="form-label fw-semibold">Company Name <span className="text-danger">*</span></label>
+                    <input
+                      type="text"
+                      className="form-control bg-light"
+                      value={user?.company_name || '—'}
+                      readOnly
+                      style={{ cursor: 'default' }}
+                    />
+                  </div>
                   <div className="col-md-6">
-                    <label className="form-label fw-semibold">Order Number</label>
+                    <label className="form-label fw-semibold">Order Number <span className="text-danger">*</span></label>
                     <input
                       type="text"
                       className="form-control bg-light"
@@ -151,7 +180,7 @@ export default function ShipmentForm() {
                     />
                   </div>
                   <div className="col-md-6">
-                    <label className="form-label fw-semibold">Load Number</label>
+                    <label className="form-label fw-semibold">Load Number <span className="text-danger">*</span></label>
                     <input
                       type="text"
                       className="form-control"
@@ -162,7 +191,7 @@ export default function ShipmentForm() {
                     />
                   </div>
                   <div className="col-md-6">
-                    <label className="form-label fw-semibold">Driver Name</label>
+                    <label className="form-label fw-semibold">Driver Name <span className="text-danger">*</span></label>
                     <input
                       type="text"
                       className="form-control"
@@ -173,7 +202,7 @@ export default function ShipmentForm() {
                     />
                   </div>
                   <div className="col-md-6">
-                    <label className="form-label fw-semibold">Broker Name</label>
+                    <label className="form-label fw-semibold">Broker Name <span className="text-danger">*</span></label>
                     <input
                       type="text"
                       className="form-control"
@@ -184,7 +213,7 @@ export default function ShipmentForm() {
                     />
                   </div>
                   <div className="col-md-6">
-                    <label className="form-label fw-semibold">Truck Number</label>
+                    <label className="form-label fw-semibold">Truck Number <span className="text-danger">*</span></label>
                     <input
                       type="text"
                       className="form-control"
@@ -206,7 +235,7 @@ export default function ShipmentForm() {
                     />
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label fw-semibold">Weight (lbs)</label>
+                    <label className="form-label fw-semibold">Weight (lbs) <span className="text-danger">*</span></label>
                     <input
                       type="number"
                       className="form-control"
@@ -260,18 +289,18 @@ export default function ShipmentForm() {
                     />
                   </div>
                   <div className="col-12">
-                    <label className="form-label fw-semibold">Summary</label>
+                    <label className="form-label fw-semibold">Summary <span className="text-danger">*</span></label>
                     <input
                       type="text"
                       className="form-control"
                       name="summary"
                       value={form.summary}
                       onChange={handleChange}
-                      placeholder="Brief summary of the shipment"
+                      placeholder="Brief summary of the issue"
                     />
                   </div>
                   <div className="col-12">
-                    <label className="form-label fw-semibold">Description / Notes</label>
+                    <label className="form-label fw-semibold">Description / Notes <span className="text-danger">*</span></label>
                     <textarea
                       className="form-control"
                       name="description"
@@ -296,7 +325,7 @@ export default function ShipmentForm() {
               <div className="p-4">
                 <div className="row g-3">
                   <div className="col-12">
-                    <label className="form-label fw-semibold">Total Pay ($)</label>
+                    <label className="form-label fw-semibold">Total Pay ($) <span className="text-danger">*</span></label>
                     <div className="input-group">
                       <span className="input-group-text">$</span>
                       <input
@@ -328,7 +357,7 @@ export default function ShipmentForm() {
                     </div>
                   </div>
                   <div className="col-12">
-                    <label className="form-label fw-semibold">Total Miles</label>
+                    <label className="form-label fw-semibold">Total Miles <span className="text-danger">*</span></label>
                     <div className="input-group">
                       <input
                         type="number"
@@ -407,7 +436,7 @@ export default function ShipmentForm() {
                     ) : (
                       <>
                         <i className={`bi ${isEdit ? 'bi-check-circle' : 'bi-plus-circle'} me-2`} />
-                        {isEdit ? 'Update Shipment' : 'Create Shipment'}
+                        {isEdit ? 'Update Issue' : 'Create Issue'}
                       </>
                     )}
                   </button>

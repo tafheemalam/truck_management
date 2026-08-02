@@ -5,7 +5,7 @@ import toast from 'react-hot-toast';
 import { publicService } from '../../api/client';
 
 const PAYMENT_OPTIONS = [
-  { value: 'trial', label: 'Start Free Trial', icon: 'bi-gift', desc: '30 days free, no card required' },
+  { value: 'trial', label: 'Start Free Trial', icon: 'bi-gift', desc: '14 days free, no card required' },
   { value: 'paid',  label: 'Pay Now',          icon: 'bi-credit-card', desc: 'Activate immediately' },
 ];
 
@@ -28,6 +28,7 @@ export default function Register() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading,    setLoading]    = useState(false);
   const [error,      setError]      = useState('');
+  const [emailError, setEmailError] = useState('');
   const [showPlanModal, setShowPlanModal] = useState(false);
   const [selectedPlan,  setSelectedPlan]  = useState(null);
 
@@ -41,7 +42,23 @@ export default function Register() {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
+    if (name === 'email') setEmailError('');
     setForm((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleEmailBlur = async (e) => {
+    const email = e.target.value.trim();
+    if (!email || !/\S+@\S+\.\S+/.test(email)) return;
+    try {
+      const { taken } = await publicService.checkEmail(email);
+      if (taken) {
+        const msg = 'An account with this email already exists.';
+        setEmailError(msg);
+        toast.error(msg);
+      }
+    } catch {
+      // ignore — full server check on submit
+    }
   };
 
   const handleSelectPlan = (tier) => {
@@ -53,16 +70,23 @@ export default function Register() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    if (emailError) {
+      toast.error(emailError);
+      return;
+    }
     if (!form.company_name || !form.contact_name || !form.email || !form.password) {
-      setError('Please fill in all required fields.');
+      const msg = 'Please fill in all required fields.';
+      setError(msg); toast.error(msg);
       return;
     }
     if (form.password.length < 8) {
-      setError('Password must be at least 8 characters.');
+      const msg = 'Password must be at least 8 characters.';
+      setError(msg); toast.error(msg);
       return;
     }
     if (form.password !== form.password_confirmation) {
-      setError('Passwords do not match.');
+      const msg = 'Passwords do not match.';
+      setError(msg); toast.error(msg);
       return;
     }
     setLoading(true);
@@ -72,10 +96,16 @@ export default function Register() {
         payment_type:    form.payment_option,
         selected_plan_id: form.pricing_tier_id || undefined,
       });
-      toast.success('Registration submitted! We will review your request and contact you.');
+      if (form.payment_option === 'trial') {
+        toast.success('Account created! You can log in now.');
+      } else {
+        toast.success('Request submitted! We will review it and contact you shortly.');
+      }
       navigate('/login');
     } catch (err) {
-      setError(err.userMessage || 'Registration failed. Please try again.');
+      const msg = err.userMessage || 'Registration failed. Please try again.';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -87,7 +117,7 @@ export default function Register() {
         {/* Header */}
         <div className="register-card-header">
           <i className="bi bi-truck-front-fill" style={{ fontSize: '2rem' }} />
-          <h3 className="mt-2 mb-1 fw-bold">Request Access to TruckTracker</h3>
+          <h3 className="mt-2 mb-1 fw-bold">Request Access to Cargo Booking</h3>
           <p className="mb-0 opacity-75">Fill out the form below and we'll get you set up</p>
         </div>
 
@@ -143,13 +173,17 @@ export default function Register() {
                   </label>
                   <input
                     type="email"
-                    className="form-control"
+                    className={`form-control ${emailError ? 'is-invalid' : ''}`}
                     name="email"
                     value={form.email}
                     onChange={handleChange}
+                    onBlur={handleEmailBlur}
                     placeholder="john@acmetrucking.com"
                     required
                   />
+                  {emailError && (
+                    <div className="invalid-feedback">{emailError}</div>
+                  )}
                 </div>
 
                 <div className="mb-3">
@@ -310,8 +344,8 @@ export default function Register() {
                   <div className="alert alert-info d-flex gap-2 align-items-start">
                     <i className="bi bi-info-circle-fill flex-shrink-0 mt-1" />
                     <small>
-                      Your free trial lasts 30 days. You'll receive a login email once we review
-                      and approve your request. No credit card required.
+                      Your free trial lasts 14 days. Your account will be activated immediately —
+                      no approval needed, no credit card required.
                     </small>
                   </div>
                 )}

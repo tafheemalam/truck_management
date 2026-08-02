@@ -46,11 +46,6 @@ export default function Navbar({ onMenuToggle }) {
           <i className="bi bi-list fs-4" />
         </button>
 
-        <Link to={dashboardLink} className="navbar-brand">
-          <i className="bi bi-truck-front-fill" />
-          TruckTracker
-        </Link>
-
         {user.is_super_admin ? (
           <span className="badge-sa">SUPER ADMIN</span>
         ) : (

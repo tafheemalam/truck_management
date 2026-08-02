@@ -20,6 +20,7 @@ import UserForm         from './pages/users/UserForm';
 import RoleList         from './pages/roles/RoleList';
 import RolePermissions  from './pages/roles/RolePermissions';
 import Reports          from './pages/reports/Reports';
+import MessageBoard     from './pages/MessageBoard';
 
 // Super Admin pages
 import SaDashboard  from './pages/superadmin/SaDashboard';
@@ -117,6 +118,7 @@ export default function App() {
         <Route path="/roles"                 element={<CompanyRoute minLevel={2} menuKey="roles"><RoleList /></CompanyRoute>} />
         <Route path="/roles/:id/permissions" element={<CompanyRoute minLevel={2} menuKey="roles"><RolePermissions /></CompanyRoute>} />
         <Route path="/reports"               element={<CompanyRoute menuKey="reports"><Reports /></CompanyRoute>} />
+        <Route path="/message-board"         element={<CompanyRoute><MessageBoard /></CompanyRoute>} />
 
         {/* Super Admin routes */}
         <Route path="/sa/dashboard"    element={<SARoute><SaDashboard /></SARoute>} />

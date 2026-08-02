@@ -12,11 +12,12 @@ const SA_MENU = [
 ];
 
 const COMPANY_MENU = [
-  { to: '/dashboard', icon: 'bi-speedometer2',   label: 'Dashboard',           menuKey: 'dashboard', minRole: 3 },
-  { to: '/shipments', icon: 'bi-truck',          label: 'Shipments',           menuKey: 'shipments', minRole: 3 },
-  { to: '/reports',   icon: 'bi-bar-chart-line', label: 'Reports',             menuKey: 'reports',   minRole: 3 },
-  { to: '/users',     icon: 'bi-people',         label: 'Users',               menuKey: 'users',     minRole: 2 },
-  { to: '/roles',     icon: 'bi-shield-check',   label: 'Roles & Permissions', menuKey: 'roles',     minRole: 2 },
+  { to: '/dashboard',     icon: 'bi-speedometer2',   label: 'Dashboard',           menuKey: 'dashboard', minRole: 3 },
+  { to: '/shipments',     icon: 'bi-truck',          label: 'Issues',              menuKey: 'shipments', minRole: 3 },
+  { to: '/message-board', icon: 'bi-chat-dots',      label: 'Message Board',                             minRole: 3 },
+  { to: '/reports',       icon: 'bi-bar-chart-line', label: 'Reports',             menuKey: 'reports',   minRole: 3 },
+  { to: '/users',         icon: 'bi-people',         label: 'Users',               menuKey: 'users',     minRole: 2 },
+  { to: '/roles',         icon: 'bi-shield-check',   label: 'Roles & Permissions', menuKey: 'roles',     minRole: 2 },
 ];
 
 export default function Sidebar({ isOpen, onClose }) {
@@ -27,7 +28,7 @@ export default function Sidebar({ isOpen, onClose }) {
   const menu = isSA
     ? SA_MENU
     : COMPANY_MENU.filter((m) =>
-        user.role_level <= m.minRole && hasPermission(m.menuKey)
+        user.role_level <= m.minRole && (!m.menuKey || hasPermission(m.menuKey))
       );
 
   return (
@@ -43,7 +44,7 @@ export default function Sidebar({ isOpen, onClose }) {
         <div className="sidebar-brand">
           <Link to={isSA ? '/sa/dashboard' : '/dashboard'} onClick={onClose}>
             <i className="bi bi-truck-front-fill" style={{ fontSize: '1.4rem' }} />
-            <span>TruckTracker</span>
+            <span>Cargo Shipping</span>
           </Link>
         </div>
 
@@ -69,7 +70,7 @@ export default function Sidebar({ isOpen, onClose }) {
         {/* Footer */}
         <div style={{ padding: '1rem', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
           <small style={{ color: 'rgba(255,255,255,0.4)', fontSize: '0.7rem' }}>
-            TruckTracker v1.0
+            Cargo Booking v1.0
           </small>
         </div>
       </aside>

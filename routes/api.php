@@ -16,6 +16,7 @@ use App\Http\Controllers\SuperAdmin\DiscountController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\PublicController;
+use App\Http\Controllers\Api\MessageController;
 
 /*
 |--------------------------------------------------------------------------
@@ -26,7 +27,8 @@ use App\Http\Controllers\PublicController;
 Route::middleware('throttle:5,1')->post('/auth/login',          [AuthController::class,       'login']);
 Route::middleware('throttle:5,1')->post('/auth/forgot-password', [PasswordResetController::class, 'forgotPassword']);
 Route::middleware('throttle:5,1')->post('/auth/reset-password',  [PasswordResetController::class, 'resetPassword']);
-Route::middleware('throttle:3,1')->post('/register',   [PublicController::class, 'register']);
+Route::middleware('throttle:3,1')->post('/register',          [PublicController::class, 'register']);
+Route::middleware('throttle:20,1')->post('/check-email',      [PublicController::class, 'checkEmail']);
 Route::middleware('throttle:10,1')->post('/payment-intent', [PublicController::class, 'paymentIntent']);
 Route::middleware('throttle:30,1')->get('/pricing-tiers-public', [PublicController::class, 'pricingTiers']);
 
@@ -82,6 +84,11 @@ Route::middleware('auth:sanctum')->group(function () {
         // Reports & Exports
         Route::get('/reports/{type}', [ReportController::class, 'show']);
         Route::get('/export/{type}',  [ExportController::class, 'export']);
+
+        // Message Board
+        Route::get('/messages',         [MessageController::class, 'index']);
+        Route::post('/messages',        [MessageController::class, 'store']);
+        Route::delete('/messages/{id}', [MessageController::class, 'destroy']);
     });
 
     /*

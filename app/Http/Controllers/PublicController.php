@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\PricingTier;
 use App\Models\Signup;
+use App\Services\CompanyProvisioningService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 
@@ -14,6 +15,22 @@ class PublicController extends Controller
      */
     public function register(Request $request)
     {
+        // Check duplicate email before running full validation
+        $emailInput = trim((string) $request->input('email', ''));
+        if ($emailInput) {
+            $existing = Signup::where('email', $emailInput)
+                ->whereIn('status', ['pending', 'approved_trial', 'approved_active'])
+                ->first();
+
+            if ($existing) {
+                return response()->json([
+                    'message' => 'An account with this email already exists.',
+                    'error'   => 'DUPLICATE_SIGNUP',
+                    'errors'  => ['email' => ['An account with this email already exists.']],
+                ], 422);
+            }
+        }
+
         $validated = $request->validate([
             'company_name'    => ['required', 'string', 'max:255'],
             'contact_name'    => ['required', 'string', 'max:255'],
@@ -28,17 +45,7 @@ class PublicController extends Controller
             'payment_amount'  => ['nullable', 'numeric', 'min:0'],
         ]);
 
-        // Check for duplicate pending application
-        $existing = Signup::where('email', $validated['email'])
-            ->whereIn('status', ['pending', 'approved_trial', 'approved_active'])
-            ->first();
-
-        if ($existing) {
-            return response()->json([
-                'message' => 'An application with this email already exists.',
-                'error'   => 'DUPLICATE_SIGNUP',
-            ], 422);
-        }
+        $paymentType = $validated['payment_type'] ?? 'trial';
 
         $signup = Signup::create([
             'company_name'     => $validated['company_name'],
@@ -49,13 +56,30 @@ class PublicController extends Controller
             'address'          => $validated['address'] ?? null,
             'message'          => $validated['message'] ?? null,
             'selected_plan_id' => $validated['selected_plan_id'] ?? null,
-            'payment_type'     => $validated['payment_type'] ?? 'trial',
+            'payment_type'     => $paymentType,
             'payment_intent_id'=> $validated['payment_intent_id'] ?? null,
             'payment_amount'   => $validated['payment_amount'] ?? null,
-            'payment_status'   => isset($validated['payment_intent_id']) ? 'pending' : 'pending',
+            'payment_status'   => 'pending',
             'status'           => 'pending',
             'is_seen'          => false,
         ]);
+
+        // Trial signups are auto-approved — no SA review needed
+        if ($paymentType === 'trial') {
+            $trialDays = (int) env('TRIAL_DAYS', 14);
+            app(CompanyProvisioningService::class)->provision($signup, 'trial', $trialDays);
+
+            return response()->json([
+                'data'    => [
+                    'id'           => $signup->id,
+                    'company_name' => $signup->company_name,
+                    'email'        => $signup->email,
+                    'status'       => 'approved_trial',
+                ],
+                'message'        => 'Account created! You can log in now.',
+                'auto_approved'  => true,
+            ], 201);
+        }
 
         return response()->json([
             'data'    => [
@@ -66,6 +90,20 @@ class PublicController extends Controller
             ],
             'message' => 'Your application has been submitted. We will review it and contact you shortly.',
         ], 201);
+    }
+
+    /**
+     * Check whether an email is already registered (used for real-time field validation).
+     */
+    public function checkEmail(Request $request)
+    {
+        $request->validate(['email' => ['required', 'email', 'max:255']]);
+
+        $taken = Signup::where('email', $request->input('email'))
+            ->whereIn('status', ['pending', 'approved_trial', 'approved_active'])
+            ->exists();
+
+        return response()->json(['taken' => $taken]);
     }
 
     /**
@@ -105,7 +143,7 @@ class PublicController extends Controller
                 'automatic_payment_methods' => ['enabled' => true],
                 'metadata' => [
                     'pricing_tier_id' => $request->input('pricing_tier_id'),
-                    'source'          => 'trucktracker_signup',
+                    'source'          => 'cargobooking_signup',
                 ],
             ]);
 

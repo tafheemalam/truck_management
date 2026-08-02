@@ -64,12 +64,12 @@ export default function ShipmentList() {
   const deleteMutation = useMutation({
     mutationFn: (id) => shipmentService.delete(id),
     onSuccess: () => {
-      toast.success('Shipment deleted successfully');
+      toast.success('Issue deleted successfully');
       queryClient.invalidateQueries({ queryKey: ['shipments'] });
       setDeleteId(null);
     },
     onError: (err) => {
-      toast.error(err.userMessage || 'Failed to delete shipment');
+      toast.error(err.userMessage || 'Failed to delete issue');
       setDeleteId(null);
     },
   });
@@ -116,7 +116,7 @@ export default function ShipmentList() {
       <div className="page-header">
         <h1 className="page-title">
           <i className="bi bi-truck me-2 text-primary" />
-          Shipments
+          Issues
           {total > 0 && <span className="badge bg-secondary ms-2" style={{ fontSize: '0.7rem' }}>{total}</span>}
         </h1>
         <div className="d-flex gap-2">
@@ -136,7 +136,7 @@ export default function ShipmentList() {
           {canAdd && (
             <Link to="/shipments/new" className="btn btn-primary">
               <i className="bi bi-plus-lg me-2" />
-              New Shipment
+              New Issue
             </Link>
           )}
         </div>
@@ -212,7 +212,7 @@ export default function ShipmentList() {
         {isLoading ? (
           <LoadingSpinner />
         ) : isError ? (
-          <div className="alert alert-danger m-3">Failed to load shipments.</div>
+          <div className="alert alert-danger m-3">Failed to load issues.</div>
         ) : (
           <>
             <div className="table-responsive">
@@ -241,7 +241,7 @@ export default function ShipmentList() {
                     <tr>
                       <td colSpan={15} className="text-center text-muted py-5">
                         <i className="bi bi-inbox fs-3 d-block mb-2" />
-                        No shipments found
+                        No issues found
                       </td>
                     </tr>
                   ) : (
@@ -348,8 +348,8 @@ export default function ShipmentList() {
       {/* Delete confirm */}
       <ConfirmModal
         show={Boolean(deleteId)}
-        title="Delete Shipment"
-        message="Are you sure you want to delete this shipment? This action cannot be undone."
+        title="Delete Issue"
+        message="Are you sure you want to delete this issue? This action cannot be undone."
         onConfirm={() => deleteMutation.mutate(deleteId)}
         onCancel={() => setDeleteId(null)}
         loading={deleteMutation.isPending}

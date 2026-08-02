@@ -127,7 +127,7 @@ class ShipmentController extends Controller
     public function show(Request $request, int $id)
     {
         $shipment = Shipment::forCompany($request->user()->company_id)
-            ->with(['createdBy:id,first_name,last_name', 'assignedTo:id,first_name,last_name', 'statusHistory.changedBy:id,first_name,last_name'])
+            ->with(['company:id,name', 'createdBy:id,first_name,last_name', 'assignedTo:id,first_name,last_name', 'statusHistory.changedBy:id,first_name,last_name'])
             ->findOrFail($id);
 
         return response()->json(['data' => $shipment]);
@@ -239,16 +239,25 @@ class ShipmentController extends Controller
 
     private function generateOrderNo(int $companyId): string
     {
+        $companyName = \App\Models\Company::where('id', $companyId)->value('name') ?? '';
+        $alpha       = preg_replace('/[^A-Za-z0-9]/', '', $companyName);
+        $prefix3     = strtoupper(substr($alpha . 'XXX', 0, 3)); // pad with X if name is short
+
         $today  = now()->format('dmY'); // ddMMyyyy
-        $prefix = "Ord-{$today}-";
+        $prefix = "{$prefix3}-{$today}-";
 
         $last = Shipment::where('company_id', $companyId)
             ->whereRaw('order_no LIKE BINARY ?', [$prefix . '%'])
             ->orderBy('order_no', 'desc')
             ->value('order_no');
 
-        $nextSeq = max(1, $last ? ((int) substr($last, -5)) + 1 : 1);
+        if ($last) {
+            $parts   = explode('-', $last);
+            $nextSeq = ((int) end($parts)) + 1;
+        } else {
+            $nextSeq = 1;
+        }
 
-        return $prefix . str_pad($nextSeq, 5, '0', STR_PAD_LEFT);
+        return $prefix . str_pad($nextSeq, 3, '0', STR_PAD_LEFT);
     }
 }

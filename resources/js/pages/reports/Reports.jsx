@@ -187,7 +187,7 @@ export default function Reports() {
             <StatCard
               icon="bi-truck"
               value={summary.total_shipments?.toLocaleString()}
-              label="Total Shipments"
+              label="Total Issues"
               color="primary"
             />
             <StatCard
@@ -256,7 +256,7 @@ function ReportTable({ type, rows }) {
         <thead className="table-light">
           <tr>
             <th>{nameLabel}</th>
-            <th>Shipments</th>
+            <th>Issues</th>
             <th>Revenue</th>
             <th>Miles</th>
             <th>Detention</th>
@@ -322,8 +322,8 @@ function ReportTable({ type, rows }) {
           <tr>
             <th>Period</th>
             <th>{valLabel}</th>
-            <th>Shipments</th>
-            <th>Avg Per Shipment</th>
+            <th>Issues</th>
+            <th>Avg Per Issue</th>
           </tr>
         </thead>
         <tbody>

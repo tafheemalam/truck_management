@@ -88,7 +88,7 @@ export default function Login() {
         <div className="auth-logo">
           <i className="bi bi-truck-front-fill" />
         </div>
-        <h2>TruckTracker</h2>
+        <h2>Cargo Booking</h2>
 
         {/* ── 2FA step ─────────────────────────────────────────── */}
         {step === '2fa' ? (

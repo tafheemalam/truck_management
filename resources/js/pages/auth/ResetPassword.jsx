@@ -89,7 +89,7 @@ export default function ResetPassword() {
         <div className="auth-logo">
           <i className="bi bi-truck-front-fill" />
         </div>
-        <h2>TruckTracker</h2>
+        <h2>Cargo Booking</h2>
         <p className="text-muted mb-4" style={{ fontSize: '0.9rem' }}>
           Set a new password for <strong>{email}</strong>.
         </p>

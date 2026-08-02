@@ -27,7 +27,7 @@ class TotpService
         return false;
     }
 
-    public static function provisioningUri(string $secret, string $email, string $issuer = 'TruckTracker'): string
+    public static function provisioningUri(string $secret, string $email, string $issuer = 'Cargo Booking'): string
     {
         return sprintf(
             'otpauth://totp/%s:%s?secret=%s&issuer=%s&digits=%d&period=%d',
