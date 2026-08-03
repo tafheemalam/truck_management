@@ -114,4 +114,5 @@ class SignupController extends Controller
             ],
             'message' => 'Signup approved. Company and admin user created.',
         ]);
+    }
 }

@@ -64,31 +64,21 @@ class PublicController extends Controller
             'is_seen'          => false,
         ]);
 
-        // Trial signups are auto-approved — no SA review needed
-        if ($paymentType === 'trial') {
-            $trialDays = (int) env('TRIAL_DAYS', 14);
-            app(CompanyProvisioningService::class)->provision($signup, 'trial', $trialDays);
+        // All signups are auto-approved — no SA review needed
+        $trialDays = (int) env('TRIAL_DAYS', 14);
+        $type      = $paymentType === 'paid' ? 'active' : 'trial';
 
-            return response()->json([
-                'data'    => [
-                    'id'           => $signup->id,
-                    'company_name' => $signup->company_name,
-                    'email'        => $signup->email,
-                    'status'       => 'approved_trial',
-                ],
-                'message'        => 'Account created! You can log in now.',
-                'auto_approved'  => true,
-            ], 201);
-        }
+        app(CompanyProvisioningService::class)->provision($signup, $type, $trialDays);
 
         return response()->json([
             'data'    => [
                 'id'           => $signup->id,
                 'company_name' => $signup->company_name,
                 'email'        => $signup->email,
-                'status'       => $signup->status,
+                'status'       => $type === 'active' ? 'approved_active' : 'approved_trial',
             ],
-            'message' => 'Your application has been submitted. We will review it and contact you shortly.',
+            'message'       => 'Account created! You can log in now.',
+            'auto_approved' => true,
         ], 201);
     }
 

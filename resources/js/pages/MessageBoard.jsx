@@ -111,7 +111,7 @@ export default function MessageBoard() {
   const selectedShipment = shipments.find((s) => String(s.id) === String(selectedThread));
   const threadTitle = selectedThread === 'general'
     ? 'General Discussion'
-    : selectedShipment?.order_no || `Issue #${selectedThread}`;
+    : selectedShipment?.summary || selectedShipment?.order_no || `Issue #${selectedThread}`;
 
   return (
     <div>
@@ -158,7 +158,7 @@ export default function MessageBoard() {
                           <div className="d-flex align-items-center gap-2 w-100">
                             <i className="bi bi-truck flex-shrink-0" style={{ fontSize: '0.8rem' }} />
                             <span className="text-truncate" style={{ fontSize: '0.8rem' }}>
-                              {s.order_no || `#${s.id}`}
+                              {s.summary || s.order_no || `#${s.id}`}
                             </span>
                           </div>
                           <span

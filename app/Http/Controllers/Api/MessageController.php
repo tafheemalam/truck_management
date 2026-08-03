@@ -15,20 +15,27 @@ class MessageController extends Controller
      * List messages for a thread.
      * Pass ?shipment_id={id} for an issue thread, omit for General Discussion.
      */
+    private function isManager($user): bool
+    {
+        return $user->role_level <= 2;
+    }
+
     public function index(Request $request)
     {
+        $user       = $request->user();
         $shipmentId = $request->input('shipment_id') ?: null;
 
-        // Verify shipment belongs to this company
         if ($shipmentId) {
-            $exists = Shipment::forCompany($request->user()->company_id)
-                ->where('id', $shipmentId)->exists();
-            if (!$exists) {
+            $shipment = Shipment::forCompany($user->company_id)->where('id', $shipmentId)->first();
+            if (!$shipment) {
                 return response()->json(['message' => 'Invalid issue.'], 403);
+            }
+            if (!$this->isManager($user) && !$shipment->assignedUsers()->where('users.id', $user->id)->exists()) {
+                return response()->json(['message' => 'Access denied.'], 403);
             }
         }
 
-        $messages = Message::where('company_id', $request->user()->company_id)
+        $messages = Message::where('company_id', $user->company_id)
             ->where('shipment_id', $shipmentId)
             ->with(['user:id,first_name,last_name', 'attachments'])
             ->orderBy('created_at', 'asc')
@@ -42,6 +49,8 @@ class MessageController extends Controller
      */
     public function store(Request $request)
     {
+        $user = $request->user();
+
         $request->validate([
             'body'        => ['nullable', 'string', 'max:5000'],
             'shipment_id' => ['nullable', 'integer'],
@@ -57,24 +66,25 @@ class MessageController extends Controller
             return response()->json(['message' => 'Message or attachment is required.'], 422);
         }
 
-        // Verify shipment belongs to this company
         if ($shipmentId) {
-            $exists = Shipment::forCompany($request->user()->company_id)
-                ->where('id', $shipmentId)->exists();
-            if (!$exists) {
+            $shipment = Shipment::forCompany($user->company_id)->where('id', $shipmentId)->first();
+            if (!$shipment) {
                 return response()->json(['message' => 'Invalid issue.'], 403);
+            }
+            if (!$this->isManager($user) && !$shipment->assignedUsers()->where('users.id', $user->id)->exists()) {
+                return response()->json(['message' => 'Access denied.'], 403);
             }
         }
 
         $message = Message::create([
-            'company_id'  => $request->user()->company_id,
+            'company_id'  => $user->company_id,
             'shipment_id' => $shipmentId,
-            'user_id'     => $request->user()->id,
+            'user_id'     => $user->id,
             'body'        => $body,
         ]);
 
         if ($hasFiles) {
-            $companyId = $request->user()->company_id;
+            $companyId = $user->company_id;
             $uploadDir = public_path("uploads/msg/{$companyId}");
 
             if (!is_dir($uploadDir)) {

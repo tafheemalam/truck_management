@@ -145,7 +145,14 @@ export default function ShipmentView() {
                   <DetailRow label="Delivery Date"     value={formatDate(s.delivery_date)} />
                   <DetailRow label="Pickup Location"   value={s.pickup_location} />
                   <DetailRow label="Delivery Location" value={s.delivery_location} />
-                  <DetailRow label="Assigned To"       value={userName(s.assigned_to)} />
+                  <DetailRow
+                    label="Assigned To"
+                    value={
+                      s.assigned_users?.length > 0
+                        ? s.assigned_users.map((u) => userName(u)).filter(Boolean).join(', ')
+                        : userName(s.assigned_to) || null
+                    }
+                  />
                   <DetailRow label="Created By"        value={userName(s.created_by)} />
                   <DetailRow label="Created At"        value={formatDateTime(s.created_at)} />
                 </div>

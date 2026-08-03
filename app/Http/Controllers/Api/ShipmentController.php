@@ -10,18 +10,30 @@ use Illuminate\Http\Request;
 
 class ShipmentController extends Controller
 {
-    /**
-     * Paginated list of shipments with optional filters.
-     */
+    private function isManager($user): bool
+    {
+        return $user->role_level <= 2;
+    }
+
+    private function canAccessShipment($user, Shipment $shipment): bool
+    {
+        if ($this->isManager($user)) return true;
+        return $shipment->assignedUsers()->where('users.id', $user->id)->exists();
+    }
+
     public function index(Request $request)
     {
         $user      = $request->user();
         $companyId = $user->company_id;
 
         $query = Shipment::forCompany($companyId)
-            ->with(['createdBy:id,first_name,last_name', 'assignedTo:id,first_name,last_name']);
+            ->with(['createdBy:id,first_name,last_name', 'assignedUsers']);
 
-        // Filters
+        // Regular users only see shipments they're assigned to
+        if (!$this->isManager($user)) {
+            $query->whereHas('assignedUsers', fn($q) => $q->where('users.id', $user->id));
+        }
+
         if ($status = $request->input('status')) {
             $query->where('status', $status);
         }
@@ -44,15 +56,16 @@ class ShipmentController extends Controller
 
         if ($search = $request->input('search')) {
             $query->where(function ($q) use ($search) {
-                $q->where('load_no', 'like', '%' . $search . '%')
-                  ->orWhere('driver_name', 'like', '%' . $search . '%')
-                  ->orWhere('broker_name', 'like', '%' . $search . '%')
-                  ->orWhere('truck_no', 'like', '%' . $search . '%')
-                  ->orWhere('order_no', 'like', '%' . $search . '%');
+                $q->where('load_no',     'like', '%' . $search . '%')
+                  ->orWhere('driver_name',  'like', '%' . $search . '%')
+                  ->orWhere('broker_name',  'like', '%' . $search . '%')
+                  ->orWhere('truck_no',     'like', '%' . $search . '%')
+                  ->orWhere('order_no',     'like', '%' . $search . '%');
             });
         }
 
-        $shipments = $query->orderBy('created_at', 'desc')->paginate(25);
+        $perPage   = (int) $request->input('per_page', 25);
+        $shipments = $query->orderBy('created_at', 'desc')->paginate($perPage);
 
         return response()->json([
             'data' => $shipments->items(),
@@ -65,9 +78,6 @@ class ShipmentController extends Controller
         ]);
     }
 
-    /**
-     * Create a new shipment.
-     */
     public function store(Request $request)
     {
         $user      = $request->user();
@@ -90,8 +100,12 @@ class ShipmentController extends Controller
             'summary'           => ['nullable', 'string', 'max:500'],
             'description'       => ['nullable', 'string'],
             'status'            => ['nullable', 'string', 'in:' . implode(',', Shipment::STATUSES)],
-            'assigned_to'       => ['nullable', 'integer', 'exists:users,id'],
+            'assigned_users'    => ['nullable', 'array'],
+            'assigned_users.*'  => ['integer', 'exists:users,id'],
         ]);
+
+        $assignedUserIds = $validated['assigned_users'] ?? [];
+        unset($validated['assigned_users']);
 
         $validated['company_id'] = $companyId;
         $validated['created_by'] = $user->id;
@@ -100,12 +114,15 @@ class ShipmentController extends Controller
 
         $shipment = Shipment::create($validated);
 
+        if (!empty($assignedUserIds)) {
+            $shipment->assignedUsers()->sync($assignedUserIds);
+        }
+
         ActivityLog::record($request, 'create', 'shipment', $shipment->id, [
             'order_no' => $shipment->order_no,
             'driver'   => $shipment->driver_name,
         ]);
 
-        // Log initial status
         ShipmentStatusHistory::create([
             'shipment_id' => $shipment->id,
             'old_status'  => null,
@@ -116,30 +133,33 @@ class ShipmentController extends Controller
         ]);
 
         return response()->json([
-            'data'    => $shipment->load('createdBy', 'assignedTo'),
+            'data'    => $shipment->load(['createdBy', 'assignedUsers']),
             'message' => 'Shipment created successfully.',
         ], 201);
     }
 
-    /**
-     * Get a single shipment with status history.
-     */
     public function show(Request $request, int $id)
     {
-        $shipment = Shipment::forCompany($request->user()->company_id)
-            ->with(['company:id,name', 'createdBy:id,first_name,last_name', 'assignedTo:id,first_name,last_name', 'statusHistory.changedBy:id,first_name,last_name'])
+        $user     = $request->user();
+        $shipment = Shipment::forCompany($user->company_id)
+            ->with(['company:id,name', 'createdBy:id,first_name,last_name', 'assignedUsers', 'statusHistory.changedBy:id,first_name,last_name'])
             ->findOrFail($id);
+
+        if (!$this->canAccessShipment($user, $shipment)) {
+            return response()->json(['message' => 'Access denied.'], 403);
+        }
 
         return response()->json(['data' => $shipment]);
     }
 
-    /**
-     * Update a shipment.
-     */
     public function update(Request $request, int $id)
     {
         $user     = $request->user();
         $shipment = Shipment::forCompany($user->company_id)->findOrFail($id);
+
+        if (!$this->canAccessShipment($user, $shipment)) {
+            return response()->json(['message' => 'Access denied.'], 403);
+        }
 
         $validated = $request->validate([
             'driver_name'       => ['sometimes', 'required', 'string', 'max:255'],
@@ -158,16 +178,20 @@ class ShipmentController extends Controller
             'summary'           => ['nullable', 'string', 'max:500'],
             'description'       => ['nullable', 'string'],
             'status'            => ['nullable', 'string', 'in:' . implode(',', Shipment::STATUSES)],
-            'assigned_to'       => ['nullable', 'integer', 'exists:users,id'],
+            'assigned_users'    => ['nullable', 'array'],
+            'assigned_users.*'  => ['integer', 'exists:users,id'],
         ]);
 
-        unset($validated['order_no']); // order_no is immutable after creation
+        $assignedUserIds = $validated['assigned_users'] ?? null;
+        unset($validated['assigned_users'], $validated['order_no']);
 
         $oldStatus = $shipment->status;
-
         $shipment->update($validated);
 
-        // Log status change if changed
+        if ($assignedUserIds !== null) {
+            $shipment->assignedUsers()->sync($assignedUserIds);
+        }
+
         if (isset($validated['status']) && $validated['status'] !== $oldStatus) {
             ShipmentStatusHistory::create([
                 'shipment_id' => $shipment->id,
@@ -180,17 +204,19 @@ class ShipmentController extends Controller
         }
 
         return response()->json([
-            'data'    => $shipment->fresh()->load('createdBy', 'assignedTo', 'statusHistory'),
+            'data'    => $shipment->fresh()->load(['createdBy', 'assignedUsers', 'statusHistory']),
             'message' => 'Shipment updated successfully.',
         ]);
     }
 
-    /**
-     * Delete a shipment and its history.
-     */
     public function destroy(Request $request, int $id)
     {
-        $shipment = Shipment::forCompany($request->user()->company_id)->findOrFail($id);
+        $user     = $request->user();
+        $shipment = Shipment::forCompany($user->company_id)->findOrFail($id);
+
+        if (!$this->canAccessShipment($user, $shipment)) {
+            return response()->json(['message' => 'Access denied.'], 403);
+        }
 
         ActivityLog::record($request, 'delete', 'shipment', $shipment->id, [
             'order_no' => $shipment->order_no,
@@ -204,13 +230,14 @@ class ShipmentController extends Controller
         return response()->json(['message' => 'Shipment deleted successfully.']);
     }
 
-    /**
-     * Quick status update.
-     */
     public function updateStatus(Request $request, int $id)
     {
         $user     = $request->user();
         $shipment = Shipment::forCompany($user->company_id)->findOrFail($id);
+
+        if (!$this->canAccessShipment($user, $shipment)) {
+            return response()->json(['message' => 'Access denied.'], 403);
+        }
 
         $request->validate([
             'status' => ['required', 'string', 'in:' . implode(',', Shipment::STATUSES)],
@@ -241,9 +268,9 @@ class ShipmentController extends Controller
     {
         $companyName = \App\Models\Company::where('id', $companyId)->value('name') ?? '';
         $alpha       = preg_replace('/[^A-Za-z0-9]/', '', $companyName);
-        $prefix3     = strtoupper(substr($alpha . 'XXX', 0, 3)); // pad with X if name is short
+        $prefix3     = strtoupper(substr($alpha . 'XXX', 0, 3));
 
-        $today  = now()->format('dmY'); // ddMMyyyy
+        $today  = now()->format('dmY');
         $prefix = "{$prefix3}-{$today}-";
 
         $last = Shipment::where('company_id', $companyId)

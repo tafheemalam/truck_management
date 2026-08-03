@@ -9,56 +9,64 @@ use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
+    private function isManager($user): bool
+    {
+        return $user->role_level <= 2;
+    }
+
+    private function baseQuery($user)
+    {
+        $q = Shipment::forCompany($user->company_id);
+        if (!$this->isManager($user)) {
+            $q->whereHas('assignedUsers', fn ($sub) => $sub->where('users.id', $user->id));
+        }
+        return $q;
+    }
+
     public function index(Request $request)
     {
         $user      = $request->user();
         $companyId = $user->company_id;
 
-        // Active shipments = not in terminal statuses
         $terminalStatuses = ['Delivered', 'Cancel', 'TONU'];
 
-        $activeShipments = Shipment::forCompany($companyId)
+        $activeShipments = $this->baseQuery($user)
             ->whereNotIn('status', $terminalStatuses)
             ->count();
 
-        // Completed this month
-        $completedThisMonth = Shipment::forCompany($companyId)
+        $completedThisMonth = $this->baseQuery($user)
             ->where('status', 'Delivered')
             ->whereMonth('updated_at', now()->month)
             ->whereYear('updated_at', now()->year)
             ->count();
 
-        // Monthly revenue (sum of total_pay for delivered this month)
-        $monthlyRevenue = Shipment::forCompany($companyId)
+        $monthlyRevenue = $this->baseQuery($user)
             ->where('status', 'Delivered')
             ->whereMonth('updated_at', now()->month)
             ->whereYear('updated_at', now()->year)
             ->sum('total_pay');
 
-        // Pending invoices (Invoice Sent)
-        $pendingInvoices = Shipment::forCompany($companyId)
+        $pendingInvoices = $this->baseQuery($user)
             ->where('status', 'Invoice Sent')
             ->count();
 
-        // Recent shipments (last 10)
-        $recentShipments = Shipment::forCompany($companyId)
+        $recentShipments = $this->baseQuery($user)
             ->orderBy('created_at', 'desc')
             ->limit(10)
             ->get(['id', 'order_no', 'load_no', 'driver_name', 'status', 'total_pay',
                    'pickup_location', 'delivery_location', 'created_at']);
 
-        // Monthly chart data — last 6 months
         $months = [];
         for ($i = 5; $i >= 0; $i--) {
             $date = now()->subMonths($i);
 
-            $revenue = Shipment::forCompany($companyId)
+            $revenue = $this->baseQuery($user)
                 ->where('status', 'Delivered')
                 ->whereMonth('updated_at', $date->month)
                 ->whereYear('updated_at', $date->year)
                 ->sum('total_pay');
 
-            $count = Shipment::forCompany($companyId)
+            $count = $this->baseQuery($user)
                 ->whereMonth('created_at', $date->month)
                 ->whereYear('created_at', $date->year)
                 ->count();
@@ -70,8 +78,7 @@ class DashboardController extends Controller
             ];
         }
 
-        // Status distribution
-        $statusDistribution = Shipment::forCompany($companyId)
+        $statusDistribution = $this->baseQuery($user)
             ->select('status', DB::raw('COUNT(*) as count'))
             ->groupBy('status')
             ->orderBy('count', 'desc')

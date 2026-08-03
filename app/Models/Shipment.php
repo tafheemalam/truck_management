@@ -45,7 +45,6 @@ class Shipment extends Model
         'description',
         'status',
         'created_by',
-        'assigned_to',
     ];
 
     protected function casts(): array
@@ -79,6 +78,11 @@ class Shipment extends Model
     public function assignedTo()
     {
         return $this->belongsTo(User::class, 'assigned_to');
+    }
+
+    public function assignedUsers()
+    {
+        return $this->belongsToMany(User::class, 'shipment_users')->select(['users.id', 'first_name', 'last_name']);
     }
 
     public function statusHistory()
