@@ -84,6 +84,7 @@ class ShipmentController extends Controller
         $companyId = $user->company_id;
 
         $validated = $request->validate([
+            'company_name'      => ['nullable', 'string', 'max:255'],
             'driver_name'       => ['required', 'string', 'max:255'],
             'broker_name'       => ['required', 'string', 'max:255'],
             'load_no'           => ['required', 'string', 'max:100'],
@@ -162,6 +163,7 @@ class ShipmentController extends Controller
         }
 
         $validated = $request->validate([
+            'company_name'      => ['nullable', 'string', 'max:255'],
             'driver_name'       => ['sometimes', 'required', 'string', 'max:255'],
             'broker_name'       => ['sometimes', 'required', 'string', 'max:255'],
             'load_no'           => ['sometimes', 'required', 'string', 'max:100'],

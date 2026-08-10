@@ -83,12 +83,20 @@ function CompanyRoute({ children, minLevel = 3, menuKey = null }) {
 
 /**
  * RootRedirect — redirects / based on authenticated user's role.
+ * Company users do a full-page redirect so the browser URL includes the slug
+ * and BrowserRouter picks up the correct basename on the next load.
  */
 function RootRedirect() {
-  const { user, isAuthenticated, isLoading } = useAuth();
+  const { user, isAuthenticated, isLoading, companySlug } = useAuth();
   if (isLoading) return <LoadingSpinner fullPage />;
   if (!isAuthenticated) return <Navigate to="/login" replace />;
-  return <Navigate to={user?.is_super_admin ? '/sa/dashboard' : '/dashboard'} replace />;
+  if (user?.is_super_admin) return <Navigate to="/sa/dashboard" replace />;
+  const slug = companySlug || user?.company_slug;
+  if (slug) {
+    window.location.replace(`/${slug}/dashboard`);
+    return <LoadingSpinner fullPage />;
+  }
+  return <Navigate to="/dashboard" replace />;
 }
 
 export default function App() {

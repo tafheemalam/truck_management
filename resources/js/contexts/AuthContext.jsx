@@ -7,6 +7,7 @@ export function AuthProvider({ children }) {
   const [user, setUser]           = useState(null);
   const [token, setToken]         = useState(() => localStorage.getItem('tt_token'));
   const [isLoading, setIsLoading] = useState(true);
+  const [companySlug, setCompanySlug] = useState(() => localStorage.getItem('tt_company_slug') || null);
 
   // On mount: if we have a token, restore the session
   useEffect(() => {
@@ -16,12 +17,18 @@ export function AuthProvider({ children }) {
         .getUser()
         .then((userData) => {
           setUser(userData);
+          if (userData.company_slug) {
+            localStorage.setItem('tt_company_slug', userData.company_slug);
+            setCompanySlug(userData.company_slug);
+          }
         })
         .catch(() => {
           // Token is invalid / expired
           localStorage.removeItem('tt_token');
+          localStorage.removeItem('tt_company_slug');
           setToken(null);
           setUser(null);
+          setCompanySlug(null);
         })
         .finally(() => setIsLoading(false));
     } else {
@@ -40,6 +47,10 @@ export function AuthProvider({ children }) {
     // Normal success: { data: { token, user } }
     const { token: newToken, user: userData } = result.data;
     localStorage.setItem('tt_token', newToken);
+    if (userData.company_slug) {
+      localStorage.setItem('tt_company_slug', userData.company_slug);
+      setCompanySlug(userData.company_slug);
+    }
     setToken(newToken);
     setUser(userData);
     return userData;
@@ -48,6 +59,10 @@ export function AuthProvider({ children }) {
   // Called after successful 2FA verification to complete the session
   const completeLogin = useCallback((newToken, userData) => {
     localStorage.setItem('tt_token', newToken);
+    if (userData.company_slug) {
+      localStorage.setItem('tt_company_slug', userData.company_slug);
+      setCompanySlug(userData.company_slug);
+    }
     setToken(newToken);
     setUser(userData);
   }, []);
@@ -59,8 +74,10 @@ export function AuthProvider({ children }) {
       // Ignore API errors on logout
     }
     localStorage.removeItem('tt_token');
+    localStorage.removeItem('tt_company_slug');
     setToken(null);
     setUser(null);
+    setCompanySlug(null);
   }, []);
 
   const isAuthenticated = Boolean(token && user);
@@ -91,6 +108,7 @@ export function AuthProvider({ children }) {
   const value = {
     user,
     token,
+    companySlug,
     login,
     completeLogin,
     logout,

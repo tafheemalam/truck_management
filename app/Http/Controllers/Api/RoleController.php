@@ -18,11 +18,14 @@ class RoleController extends Controller
         $companyId = $request->user()->company_id;
 
         $roles = Role::where(function ($q) use ($companyId) {
-                $q->whereNull('company_id')
-                  ->orWhere('company_id', $companyId);
+                $q->whereNull('company_id') // global system roles
+                  ->orWhere(function ($q2) use ($companyId) {
+                      $q2->where('company_id', $companyId)
+                         ->where('is_system', false); // custom company roles only
+                  });
             })
             ->where('level', '>=', 2) // exclude SA role
-            ->withCount('users')
+            ->withCount(['users' => fn ($q) => $q->where('company_id', $companyId)])
             ->orderBy('level')
             ->orderBy('name')
             ->get();

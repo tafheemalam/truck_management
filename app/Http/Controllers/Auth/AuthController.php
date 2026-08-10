@@ -177,6 +177,7 @@ class AuthController extends Controller
             'status'         => $user->status,
             'company_id'     => $user->company_id,
             'company_name'   => $user->company_name,
+            'company_slug'   => optional($user->company)->slug,
             'role_id'        => $user->role_id,
             'role_name'      => optional($user->role)->name,
             'role_level'     => $user->role_level,

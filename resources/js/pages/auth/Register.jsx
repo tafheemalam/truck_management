@@ -91,17 +91,18 @@ export default function Register() {
     }
     setLoading(true);
     try {
-      await publicService.register({
+      const result = await publicService.register({
         ...form,
         payment_type:    form.payment_option,
         selected_plan_id: form.pricing_tier_id || undefined,
       });
-      if (form.payment_option === 'trial') {
-        toast.success('Account created! You can log in now.');
+      toast.success('Account created! You can log in now.');
+      const slug = result?.data?.company_slug;
+      if (slug) {
+        window.location.href = `/${slug}/login`;
       } else {
-        toast.success('Request submitted! We will review it and contact you shortly.');
+        navigate('/login');
       }
-      navigate('/login');
     } catch (err) {
       const msg = err.userMessage || 'Registration failed. Please try again.';
       setError(msg);

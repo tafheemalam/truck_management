@@ -31,6 +31,7 @@ class CompanyProvisioningService
 
         $company = Company::create([
             'name'            => $signup->company_name,
+            'slug'            => $this->generateUniqueSlug($signup->company_name),
             'email'           => $signup->email,
             'phone'           => $signup->phone,
             'address'         => $signup->address,
@@ -74,7 +75,7 @@ class CompanyProvisioningService
             'is_seen'      => true,
         ]);
 
-        $loginUrl = env('FRONTEND_URL', 'http://localhost:8080') . '/login';
+        $loginUrl = env('FRONTEND_URL', 'http://localhost:8080') . '/' . $company->slug . '/login';
 
         try {
             Mail::to($signup->email)->send(new CompanyApprovedMail(
@@ -93,6 +94,17 @@ class CompanyProvisioningService
         }
 
         return compact('company', 'adminUser');
+    }
+
+    private function generateUniqueSlug(string $name): string
+    {
+        $base = Str::slug($name) ?: 'company';
+        $slug = $base;
+        $i = 2;
+        while (Company::where('slug', $slug)->exists()) {
+            $slug = $base . '-' . $i++;
+        }
+        return $slug;
     }
 
     private function extractFirstName(string $fullName): string

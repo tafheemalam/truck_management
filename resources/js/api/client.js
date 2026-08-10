@@ -28,8 +28,10 @@ client.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
+      const slug = localStorage.getItem('tt_company_slug');
       localStorage.removeItem('tt_token');
-      window.location.href = '/login';
+      localStorage.removeItem('tt_company_slug');
+      window.location.href = slug ? `/${slug}/login` : '/login';
       return Promise.reject(new Error('Session expired. Please log in again.'));
     }
 
@@ -132,6 +134,7 @@ export const reportService = {
 export const saService = {
   getDashboard:        ()            => client.get('/sa/dashboard').then((r) => r.data.data),
   getCompanies:        (params)      => client.get('/sa/companies', { params }).then((r) => r.data),
+  updateCompany:       (id, data)    => client.put(`/sa/companies/${id}`, data).then((r) => r.data),
   getSignups:          (params)      => client.get('/sa/signups', { params }).then((r) => r.data),
   reviewSignup:        (id, data)    => client.put(`/sa/signups/${id}/review`, data).then((r) => r.data),
   updateCompanyStatus: (id, data)    => client.post(`/sa/companies/${id}/status`, data).then((r) => r.data),
@@ -169,6 +172,7 @@ export const publicService = {
   getPricingTiers:    ()        => client.get('/pricing-tiers-public').then((r) => r.data),
   createPaymentIntent:(data)    => client.post('/payment-intent', data).then((r) => r.data),
   checkEmail:         (email)   => client.post('/check-email', { email }).then((r) => r.data),
+  getCompanyBySlug:   (slug)    => client.get(`/company-by-slug/${slug}`).then((r) => r.data.data),
 };
 
 export default client;

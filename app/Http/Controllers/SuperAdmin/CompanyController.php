@@ -94,6 +94,7 @@ class CompanyController extends Controller
 
         $validated = $request->validate([
             'name'            => ['sometimes', 'required', 'string', 'max:255'],
+            'slug'            => ['sometimes', 'nullable', 'string', 'max:100', 'regex:/^[a-z0-9-]+$/', \Illuminate\Validation\Rule::unique('companies')->ignore($company->id)],
             'email'           => ['sometimes', 'required', 'email', \Illuminate\Validation\Rule::unique('companies')->ignore($company->id)],
             'phone'           => ['nullable', 'string', 'max:50'],
             'address'         => ['nullable', 'string'],

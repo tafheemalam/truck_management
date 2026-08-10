@@ -1,13 +1,21 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
-import { authService } from '../../api/client';
+import { authService, publicService } from '../../api/client';
+
+const ROOT_PREFIXES = new Set(['sa', 'login', 'register', 'forgot-password', 'reset-password']);
+
+function getSlugFromPath() {
+  const first = window.location.pathname.split('/').filter(Boolean)[0] || '';
+  return first && !ROOT_PREFIXES.has(first) ? first : null;
+}
 
 export default function Login() {
   const { login, completeLogin, user } = useAuth();
   const navigate                        = useNavigate();
   const location                        = useLocation();
+  const slug                            = getSlugFromPath();
 
   const [email,        setEmail]        = useState('');
   const [password,     setPassword]     = useState('');
@@ -15,17 +23,26 @@ export default function Login() {
   const [error,        setError]        = useState('');
   const [errorCode,    setErrorCode]    = useState('');
   const [showPass,     setShowPass]     = useState(false);
+  const [companyName,  setCompanyName]  = useState('');
+  const [slugNotFound, setSlugNotFound] = useState(false);
 
   // 2FA step state
   const [step,         setStep]         = useState('credentials'); // 'credentials' | '2fa'
   const [pendingToken, setPendingToken] = useState('');
   const [totpCode,     setTotpCode]     = useState('');
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (user) {
       navigate(user.is_super_admin ? '/sa/dashboard' : '/dashboard', { replace: true });
     }
   }, [user, navigate]);
+
+  useEffect(() => {
+    if (!slug) return;
+    publicService.getCompanyBySlug(slug)
+      .then((c) => setCompanyName(c.name))
+      .catch(() => setSlugNotFound(true));
+  }, [slug]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -47,8 +64,12 @@ export default function Login() {
 
       // Normal login success — result is userData
       toast.success(`Welcome back, ${result.full_name}!`);
-      const from = location.state?.from?.pathname;
-      navigate(from || (result.is_super_admin ? '/sa/dashboard' : '/dashboard'), { replace: true });
+      if (result.is_super_admin) {
+        navigate('/sa/dashboard', { replace: true });
+      } else {
+        // Full-page redirect so BrowserRouter picks up the slug basename
+        window.location.replace(`/${result.company_slug}/dashboard`);
+      }
     } catch (err) {
       const code = err.response?.data?.error || '';
       const msg  = err.userMessage || err.message || 'Login failed. Please try again.';
@@ -71,8 +92,11 @@ export default function Login() {
       const authData = await authService.twoFactorVerify({ code: totpCode }, pendingToken);
       completeLogin(authData.token, authData.user);
       toast.success(`Welcome back, ${authData.user.full_name}!`);
-      const from = location.state?.from?.pathname;
-      navigate(from || (authData.user.is_super_admin ? '/sa/dashboard' : '/dashboard'), { replace: true });
+      if (authData.user.is_super_admin) {
+        navigate('/sa/dashboard', { replace: true });
+      } else {
+        window.location.replace(`/${authData.user.company_slug}/dashboard`);
+      }
     } catch (err) {
       const code = err.response?.data?.error || '';
       setErrorCode(code);
@@ -82,13 +106,39 @@ export default function Login() {
     }
   };
 
+  if (slugNotFound) {
+    return (
+      <div className="auth-page">
+        <div className="auth-card text-center">
+          <div className="auth-logo">
+            <i className="bi bi-exclamation-triangle text-warning" />
+          </div>
+          <h2>Company Not Found</h2>
+          <p className="text-muted mb-4">
+            The link <strong>/{slug}/login</strong> does not match any active company.
+          </p>
+          <Link to="/login" className="btn btn-primary">
+            Go to Login
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="auth-page">
       <div className="auth-card">
         <div className="auth-logo">
           <i className="bi bi-truck-front-fill" />
         </div>
-        <h2>Cargo Booking</h2>
+        {companyName ? (
+          <>
+            <h2>{companyName}</h2>
+            <p className="text-muted mb-3" style={{ fontSize: '0.85rem' }}>Sign in to your account</p>
+          </>
+        ) : (
+          <h2>Cargo Booking</h2>
+        )}
 
         {/* ── 2FA step ─────────────────────────────────────────── */}
         {step === '2fa' ? (

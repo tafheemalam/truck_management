@@ -31,6 +31,7 @@ Route::middleware('throttle:3,1')->post('/register',          [PublicController:
 Route::middleware('throttle:20,1')->post('/check-email',      [PublicController::class, 'checkEmail']);
 Route::middleware('throttle:10,1')->post('/payment-intent', [PublicController::class, 'paymentIntent']);
 Route::middleware('throttle:30,1')->get('/pricing-tiers-public', [PublicController::class, 'pricingTiers']);
+Route::middleware('throttle:30,1')->get('/company-by-slug/{slug}', [PublicController::class, 'companyBySlug']);
 
 /*
 |--------------------------------------------------------------------------

@@ -112,5 +112,66 @@ if (!migrationRecorded($db, $m3)) {
     echo "- Migration already recorded: $m3\n";
 }
 
+$m4 = '2026_08_03_000001_add_slug_to_companies_table';
+
+// ── companies.slug ────────────────────────────────────────────
+$slugExists = count($db->select("SHOW COLUMNS FROM `companies` LIKE 'slug'")) > 0;
+if (!$slugExists) {
+    $db->statement("ALTER TABLE `companies` ADD COLUMN `slug` VARCHAR(100) NULL UNIQUE AFTER `name`");
+    echo "✓ Added column: companies.slug\n";
+
+    // Backfill slugs for existing companies
+    $companies = $db->select("SELECT id, name FROM companies WHERE slug IS NULL OR slug = ''");
+    foreach ($companies as $c) {
+        $base = strtolower(trim(preg_replace('/[^a-z0-9]+/i', '-', $c->name), '-'));
+        if (!$base) $base = 'company';
+        $slug = $base;
+        $i = 2;
+        while (count($db->select("SELECT id FROM companies WHERE slug = ?", [$slug])) > 0) {
+            $slug = $base . '-' . $i++;
+        }
+        $db->statement("UPDATE companies SET slug = ? WHERE id = ?", [$slug, $c->id]);
+    }
+    echo "✓ Backfilled slugs for existing companies\n";
+} else {
+    echo "- Column already exists: companies.slug\n";
+}
+
+if (!migrationRecorded($db, $m4)) {
+    recordMigration($db, $m4);
+    echo "✓ Recorded migration: $m4\n";
+} else {
+    echo "- Migration already recorded: $m4\n";
+}
+
+// ── deduplicate roles ─────────────────────────────────────────
+// The seeder uses insertOrIgnore but the roles table has no unique
+// constraint, so running the seeder twice creates duplicate rows.
+$dupCount = $db->scalar("
+    SELECT COUNT(*) FROM roles r1
+    INNER JOIN roles r2
+      ON r1.name = r2.name
+      AND (
+            (r1.company_id IS NULL AND r2.company_id IS NULL)
+            OR r1.company_id = r2.company_id
+          )
+      AND r1.id > r2.id
+");
+if ($dupCount > 0) {
+    $db->statement("
+        DELETE r1 FROM roles r1
+        INNER JOIN roles r2
+          ON r1.name = r2.name
+          AND (
+                (r1.company_id IS NULL AND r2.company_id IS NULL)
+                OR r1.company_id = r2.company_id
+              )
+          AND r1.id > r2.id
+    ");
+    echo "✓ Removed $dupCount duplicate role row(s)\n";
+} else {
+    echo "- No duplicate roles found\n";
+}
+
 echo "\n✓ Done! DELETE public/migrate.php now.\n";
 echo '</pre>';

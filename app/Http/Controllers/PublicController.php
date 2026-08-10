@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Company;
 use App\Models\PricingTier;
 use App\Models\Signup;
 use App\Services\CompanyProvisioningService;
@@ -68,7 +69,8 @@ class PublicController extends Controller
         $trialDays = (int) env('TRIAL_DAYS', 14);
         $type      = $paymentType === 'paid' ? 'active' : 'trial';
 
-        app(CompanyProvisioningService::class)->provision($signup, $type, $trialDays);
+        $provisioned = app(CompanyProvisioningService::class)->provision($signup, $type, $trialDays);
+        $company     = $provisioned['company'];
 
         return response()->json([
             'data'    => [
@@ -76,10 +78,28 @@ class PublicController extends Controller
                 'company_name' => $signup->company_name,
                 'email'        => $signup->email,
                 'status'       => $type === 'active' ? 'approved_active' : 'approved_trial',
+                'company_slug' => $company->slug ?? null,
             ],
             'message'       => 'Account created! You can log in now.',
             'auto_approved' => true,
         ], 201);
+    }
+
+    /**
+     * Resolve a company slug to its name (public, for branded login page).
+     */
+    public function companyBySlug(string $slug)
+    {
+        $company = Company::where('slug', $slug)
+            ->whereIn('status', ['trial', 'active'])
+            ->select('id', 'name', 'slug')
+            ->first();
+
+        if (! $company) {
+            return response()->json(['message' => 'Company not found.'], 404);
+        }
+
+        return response()->json(['data' => $company]);
     }
 
     /**

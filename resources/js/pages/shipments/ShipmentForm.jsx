@@ -14,6 +14,7 @@ const STATUSES = [
 ];
 
 const EMPTY_FORM = {
+  company_name:      '',
   summary:           '',
   description:       '',
   driver_name:       '',
@@ -61,6 +62,7 @@ export default function ShipmentForm() {
       const s = shipmentData?.data ?? shipmentData?.shipment ?? shipmentData ?? {};
       setExistingOrderNo(s.order_no || '');
       setForm({
+        company_name:      s.company_name      || '',
         summary:           s.summary           || '',
         description:       s.description       || '',
         driver_name:       s.driver_name       || '',
@@ -130,6 +132,10 @@ export default function ShipmentForm() {
         toast.error(`${label} is required`);
         return;
       }
+    }
+    if (form.pickup_date && form.delivery_date && form.delivery_date < form.pickup_date) {
+      toast.error('Delivery Date cannot be before Pickup Date');
+      return;
     }
     mutation.mutate(form);
   };
@@ -204,13 +210,14 @@ export default function ShipmentForm() {
                     />
                   </div>
                   <div className="col-md-6">
-                    <label className="form-label fw-semibold">Company <span className="text-danger">*</span></label>
+                    <label className="form-label fw-semibold">Company</label>
                     <input
                       type="text"
-                      className="form-control bg-light"
-                      value={user?.company_name || '—'}
-                      readOnly
-                      style={{ cursor: 'default' }}
+                      className="form-control"
+                      name="company_name"
+                      value={form.company_name}
+                      onChange={handleChange}
+                      placeholder="Enter company name"
                     />
                   </div>
 
@@ -293,6 +300,7 @@ export default function ShipmentForm() {
                       name="delivery_date"
                       value={form.delivery_date}
                       onChange={handleChange}
+                      min={form.pickup_date || undefined}
                     />
                   </div>
 
