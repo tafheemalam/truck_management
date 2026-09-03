@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext';
 import { authService, publicService } from '../../api/client';
+import CargoBrandLogo from '../../components/common/CargoBrandLogo';
 
 const ROOT_PREFIXES = new Set(['sa', 'login', 'register', 'forgot-password', 'reset-password']);
 
@@ -128,16 +129,14 @@ export default function Login() {
   return (
     <div className="auth-page">
       <div className="auth-card">
-        <div className="auth-logo">
-          <i className="bi bi-truck-front-fill" />
+        <div className="auth-logo d-flex justify-content-center">
+          <CargoBrandLogo size="lg" theme="light" />
         </div>
-        {companyName ? (
+        {companyName && (
           <>
-            <h2>{companyName}</h2>
+            <h2 className="mt-2">{companyName}</h2>
             <p className="text-muted mb-3" style={{ fontSize: '0.85rem' }}>Sign in to your account</p>
           </>
-        ) : (
-          <h2>Cargo Booking</h2>
         )}
 
         {/* ── 2FA step ─────────────────────────────────────────── */}
@@ -232,7 +231,7 @@ export default function Login() {
               </div>
             )}
 
-            {error && !errorCode && (
+            {error && !['SIGNUP_PENDING', 'SIGNUP_REJECTED', 'TOO_MANY_ATTEMPTS'].includes(errorCode) && (
               <div className="alert alert-danger d-flex align-items-center gap-2" role="alert">
                 <i className="bi bi-exclamation-triangle-fill flex-shrink-0" />
                 <span>{error}</span>

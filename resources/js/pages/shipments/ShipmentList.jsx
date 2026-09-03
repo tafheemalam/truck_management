@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { shipmentService, api } from '../../api/client';
-import { formatDate } from '../../utils/format';
+import { formatDateTime } from '../../utils/format';
 import { useAuth } from '../../contexts/AuthContext';
 import StatusBadge from '../../components/common/StatusBadge';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
@@ -19,7 +19,7 @@ const STATUSES = [
 
 const PER_PAGE = 25;
 
-const fmtDate = (d) => formatDate(d) ?? '—';
+const fmtDate = (d) => formatDateTime(d) ?? '—';
 
 export default function ShipmentList() {
   const queryClient    = useQueryClient();
@@ -34,13 +34,14 @@ export default function ShipmentList() {
   const [search,           setSearch]           = useState('');
   const [status,           setStatus]           = useState('');
   const [driver,           setDriver]           = useState('');
+  const [company,          setCompany]          = useState('');
   const [dateFrom,         setDateFrom]         = useState('');
   const [dateTo,           setDateTo]           = useState('');
   const [deleteId,         setDeleteId]         = useState(null);
   const [exporting,        setExporting]        = useState(false);
   const [updatingStatusId, setUpdatingStatusId] = useState(null);
 
-  const queryParams = { page, per_page: PER_PAGE, search, status, driver, date_from: dateFrom, date_to: dateTo };
+  const queryParams = { page, per_page: PER_PAGE, search, status, driver, company, date_from: dateFrom, date_to: dateTo };
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['shipments', queryParams],
@@ -64,7 +65,7 @@ export default function ShipmentList() {
   const deleteMutation = useMutation({
     mutationFn: (id) => shipmentService.delete(id),
     onSuccess: () => {
-      toast.success('Issue deleted successfully');
+      toast.success('Ticket deleted successfully');
       queryClient.invalidateQueries({ queryKey: ['shipments'] });
       setDeleteId(null);
     },
@@ -84,7 +85,7 @@ export default function ShipmentList() {
   };
 
   const handleReset = () => {
-    setSearch(''); setStatus(''); setDriver('');
+    setSearch(''); setStatus(''); setDriver(''); setCompany('');
     setDateFrom(''); setDateTo(''); setPage(1);
   };
 
@@ -92,7 +93,7 @@ export default function ShipmentList() {
     setExporting(true);
     try {
       const blob = await api.get('/export/shipments', {
-        params: { search, status, driver, date_from: dateFrom, date_to: dateTo },
+        params: { search, status, driver, company, date_from: dateFrom, date_to: dateTo },
         responseType: 'blob',
       });
       const url  = window.URL.createObjectURL(new Blob([blob.data]));
@@ -116,7 +117,7 @@ export default function ShipmentList() {
       <div className="page-header">
         <h1 className="page-title">
           <i className="bi bi-truck me-2 text-primary" />
-          Issues
+          Tickets
           {total > 0 && <span className="badge bg-secondary ms-2" style={{ fontSize: '0.7rem' }}>{total}</span>}
         </h1>
         <div className="d-flex gap-2">
@@ -136,7 +137,7 @@ export default function ShipmentList() {
           {canAdd && (
             <Link to="/shipments/new" className="btn btn-primary">
               <i className="bi bi-plus-lg me-2" />
-              New Issue
+              New Ticket
             </Link>
           )}
         </div>
@@ -178,7 +179,17 @@ export default function ShipmentList() {
               />
             </div>
             <div className="col-md-2">
-              <label className="form-label mb-1" style={{ fontSize: '0.8rem', fontWeight: 600 }}>From Date</label>
+              <label className="form-label mb-1" style={{ fontSize: '0.8rem', fontWeight: 600 }}>Company</label>
+              <input
+                type="text"
+                className="form-control form-control-sm"
+                placeholder="Company name"
+                value={company}
+                onChange={(e) => setCompany(e.target.value)}
+              />
+            </div>
+            <div className="col-md-1">
+              <label className="form-label mb-1" style={{ fontSize: '0.8rem', fontWeight: 600 }}>From</label>
               <input
                 type="date"
                 className="form-control form-control-sm"
@@ -186,8 +197,8 @@ export default function ShipmentList() {
                 onChange={(e) => setDateFrom(e.target.value)}
               />
             </div>
-            <div className="col-md-2">
-              <label className="form-label mb-1" style={{ fontSize: '0.8rem', fontWeight: 600 }}>To Date</label>
+            <div className="col-md-1">
+              <label className="form-label mb-1" style={{ fontSize: '0.8rem', fontWeight: 600 }}>To</label>
               <input
                 type="date"
                 className="form-control form-control-sm"
@@ -228,7 +239,7 @@ export default function ShipmentList() {
                     <th>Weight</th>
                     <th>Pickup Date</th>
                     <th>Delivery Date</th>
-                    <th>Detention</th>
+                    <th>Accessorial</th>
                     <th>Total Pay</th>
                     <th>Miles</th>
                     <th>Summary</th>
@@ -249,9 +260,21 @@ export default function ShipmentList() {
                       <tr key={s.id}>
                         <td className="text-muted">{s.id}</td>
                         <td>
-                          <Link to={`/shipments/${s.id}`} className="fw-semibold text-decoration-none">
-                            {s.order_no || `#${s.id}`}
-                          </Link>
+                          <div className="d-flex align-items-center gap-1">
+                            <Link to={`/shipments/${s.id}`} className="fw-semibold text-decoration-none">
+                              {s.order_no || `#${s.id}`}
+                            </Link>
+                            {s.attachments_count > 0 && (
+                              <span
+                                className="badge rounded-pill bg-info text-dark"
+                                style={{ fontSize: '0.65rem', padding: '2px 5px' }}
+                                title={`${s.attachments_count} attachment${s.attachments_count > 1 ? 's' : ''}`}
+                              >
+                                <i className="bi bi-paperclip me-1" />
+                                {s.attachments_count}
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td>{s.driver_name || '—'}</td>
                         <td>{s.broker_name || '—'}</td>
@@ -348,7 +371,7 @@ export default function ShipmentList() {
       {/* Delete confirm */}
       <ConfirmModal
         show={Boolean(deleteId)}
-        title="Delete Issue"
+        title="Delete Ticket"
         message="Are you sure you want to delete this issue? This action cannot be undone."
         onConfirm={() => deleteMutation.mutate(deleteId)}
         onCancel={() => setDeleteId(null)}

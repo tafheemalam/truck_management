@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { publicService } from '../../api/client';
+import CargoBrandLogo from '../../components/common/CargoBrandLogo';
 
 const PAYMENT_OPTIONS = [
   { value: 'trial', label: 'Start Free Trial', icon: 'bi-gift', desc: '14 days free, no card required' },
@@ -117,8 +118,10 @@ export default function Register() {
       <div className="register-card">
         {/* Header */}
         <div className="register-card-header">
-          <i className="bi bi-truck-front-fill" style={{ fontSize: '2rem' }} />
-          <h3 className="mt-2 mb-1 fw-bold">Request Access to Cargo Booking</h3>
+          <div className="d-flex justify-content-center mb-2">
+            <CargoBrandLogo size="lg" theme="dark" />
+          </div>
+          <h3 className="mt-2 mb-1 fw-bold">Request Access</h3>
           <p className="mb-0 opacity-75">Fill out the form below and we'll get you set up</p>
         </div>
 

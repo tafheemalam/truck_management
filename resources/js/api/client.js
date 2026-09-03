@@ -94,7 +94,9 @@ export const shipmentService = {
   get:          (id)            => client.get(`/shipments/${id}`).then((r) => r.data),
   update:       (id, data)      => client.put(`/shipments/${id}`, data).then((r) => r.data),
   delete:       (id)            => client.delete(`/shipments/${id}`).then((r) => r.data),
-  updateStatus: (id, data)      => client.post(`/shipments/${id}/status`, data).then((r) => r.data),
+  updateStatus:       (id, data) => client.post(`/shipments/${id}/status`, data).then((r) => r.data),
+  uploadAttachments:  (id, fd)   => client.post(`/shipments/${id}/attachments`, fd, { headers: { 'Content-Type': 'multipart/form-data' } }).then((r) => r.data),
+  deleteAttachment:   (id, attId)=> client.delete(`/shipments/${id}/attachments/${attId}`).then((r) => r.data),
 };
 
 // ============================================================

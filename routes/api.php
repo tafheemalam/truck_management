@@ -66,7 +66,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/shipments/{id}',         [ShipmentController::class, 'show']);
         Route::put('/shipments/{id}',         [ShipmentController::class, 'update']);
         Route::delete('/shipments/{id}',      [ShipmentController::class, 'destroy']);
-        Route::post('/shipments/{id}/status', [ShipmentController::class, 'updateStatus']);
+        Route::post('/shipments/{id}/status',                    [ShipmentController::class, 'updateStatus']);
+        Route::post('/shipments/{id}/attachments',               [ShipmentController::class, 'storeAttachments']);
+        Route::delete('/shipments/{id}/attachments/{attId}',     [ShipmentController::class, 'deleteAttachment']);
 
         // Users
         Route::get('/users',        [UserController::class, 'index']);

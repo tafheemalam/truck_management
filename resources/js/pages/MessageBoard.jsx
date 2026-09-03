@@ -111,7 +111,7 @@ export default function MessageBoard() {
   const selectedShipment = shipments.find((s) => String(s.id) === String(selectedThread));
   const threadTitle = selectedThread === 'general'
     ? 'General Discussion'
-    : selectedShipment?.summary || selectedShipment?.order_no || `Issue #${selectedThread}`;
+    : selectedShipment?.summary || selectedShipment?.order_no || `Ticket #${selectedThread}`;
 
   return (
     <div>
@@ -124,7 +124,7 @@ export default function MessageBoard() {
 
       <div className="d-flex gap-4 align-items-start">
         {/* ── Left panel: thread list ────────────────────────────── */}
-        <div className="report-sidebar" style={{ flexShrink: 0 }}>
+        <div className="report-sidebar" style={{ flexShrink: 0, width: 450 }}>
           <div className="content-card h-100">
             <div className="p-2">
               <nav className="nav flex-column gap-1">
@@ -143,7 +143,7 @@ export default function MessageBoard() {
                       className="px-2 mt-2 mb-1"
                       style={{ fontSize: '0.68rem', fontWeight: 700, color: 'rgba(255,255,255,0.45)', textTransform: 'uppercase', letterSpacing: '0.05em' }}
                     >
-                      Issues
+                      Tickets
                     </div>
 
                     {shipments.map((s) => {
@@ -157,7 +157,14 @@ export default function MessageBoard() {
                         >
                           <div className="d-flex align-items-center gap-2 w-100">
                             <i className="bi bi-truck flex-shrink-0" style={{ fontSize: '0.8rem' }} />
-                            <span className="text-truncate" style={{ fontSize: '0.8rem' }}>
+                            <span style={{
+                              fontSize: '0.8rem',
+                              overflow: 'hidden',
+                              display: '-webkit-box',
+                              WebkitLineClamp: 2,
+                              WebkitBoxOrient: 'vertical',
+                              wordBreak: 'break-word',
+                            }}>
                               {s.summary || s.order_no || `#${s.id}`}
                             </span>
                           </div>

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\Signup;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class SaDashboardController extends Controller
 {
@@ -39,6 +40,30 @@ class SaDashboardController extends Controller
                 'total'    => $total,
                 'approved' => $approvedM,
             ];
+        }
+
+        // Per-company ticket status breakdown
+        $pendingStatuses     = ['Open'];
+        $inProgressStatuses  = ['Dispatched','Shipper','On Route','Empty','Receiver','Trailer','Truck Breakdown','BOL Received','TONU','Dispute'];
+        $completedStatuses   = ['Invoice Sent','Invoice Paid','Invoice Issue','Cancel','Delivered'];
+
+        $rawRows = DB::table('companies')
+            ->leftJoin('shipments', 'companies.id', '=', 'shipments.company_id')
+            ->select('companies.id', 'companies.name as company_name', 'shipments.status', DB::raw('COUNT(shipments.id) as cnt'))
+            ->whereIn('companies.status', ['active', 'trial'])
+            ->groupBy('companies.id', 'companies.name', 'shipments.status')
+            ->get();
+
+        $companyTickets = [];
+        foreach ($rawRows as $row) {
+            $id = $row->id;
+            if (!isset($companyTickets[$id])) {
+                $companyTickets[$id] = ['company_name' => $row->company_name, 'pending' => 0, 'in_progress' => 0, 'completed' => 0];
+            }
+            $cnt = (int) $row->cnt;
+            if (in_array($row->status, $pendingStatuses))    $companyTickets[$id]['pending']     += $cnt;
+            elseif (in_array($row->status, $inProgressStatuses)) $companyTickets[$id]['in_progress'] += $cnt;
+            elseif (in_array($row->status, $completedStatuses))  $companyTickets[$id]['completed']   += $cnt;
         }
 
         // Recent requests
@@ -85,8 +110,9 @@ class SaDashboardController extends Controller
                 'charts' => [
                     'months' => $months,
                 ],
-                'recent_requests' => $recentRequests,
-                'expiring_trials' => $expiringTrials,
+                'recent_requests'  => $recentRequests,
+                'expiring_trials'  => $expiringTrials,
+                'company_tickets'  => array_values($companyTickets),
             ],
         ]);
     }

@@ -15,7 +15,7 @@ import {
   Tooltip,
   Legend,
 } from 'chart.js';
-import { Bar, Doughnut } from 'react-chartjs-2';
+import { Bar } from 'react-chartjs-2';
 import { api } from '../api/client';
 import LoadingSpinner from '../components/common/LoadingSpinner';
 import StatusBadge from '../components/common/StatusBadge';
@@ -62,17 +62,18 @@ export default function Dashboard() {
     );
   }
 
-  const stats   = data?.stats   || {};
-  const charts  = data?.charts  || {};
-  const recent  = data?.recent_shipments || [];
-  const months  = charts.months || [];
+  const stats            = data?.stats   || {};
+  const charts           = data?.charts  || {};
+  const recent           = data?.recent_shipments  || [];
+  const companyBreakdown = data?.company_breakdown || [];
+  const months           = charts.months || [];
 
   // Bar chart: shipments per month
   const barData = {
     labels: months.map((m) => m.label),
     datasets: [
       {
-        label:           'Issues',
+        label:           'Tickets',
         data:            months.map((m) => m.shipments),
         backgroundColor: 'rgba(13, 110, 253, 0.7)',
         borderRadius:    6,
@@ -95,35 +96,50 @@ export default function Dashboard() {
     responsive: true,
     interaction: { mode: 'index', intersect: false },
     scales: {
-      y:  { type: 'linear', position: 'left',  title: { display: true, text: 'Issues' } },
+      y:  { type: 'linear', position: 'left',  title: { display: true, text: 'Tickets' } },
       y1: { type: 'linear', position: 'right', title: { display: true, text: 'Revenue ($)' }, grid: { drawOnChartArea: false } },
     },
     plugins: {
       legend: { position: 'top' },
-      title:  { display: true, text: 'Issues & Revenue — Last 6 Months' },
+      title:  { display: true, text: 'Tickets & Revenue — Last 6 Months' },
     },
   };
 
-  // Doughnut: status distribution
-  const statusDist  = charts.status_distribution || [];
-  const STATUS_PALETTE = [
-    '#0d6efd','#198754','#ffc107','#dc3545','#0dcaf0',
-    '#6f42c1','#fd7e14','#6c757d','#20c997','#d63384',
-  ];
-  const doughnutData = {
-    labels: statusDist.map((s) => s.status),
-    datasets: [{
-      data:            statusDist.map((s) => s.count),
-      backgroundColor: statusDist.map((_, i) => STATUS_PALETTE[i % STATUS_PALETTE.length]),
-      borderWidth:     2,
-    }],
+  // Stacked bar: status by company
+  const companyLabels = companyBreakdown.map((c) => c.company_name);
+  const companyBarData = {
+    labels: companyLabels,
+    datasets: [
+      {
+        label:           'Pending',
+        data:            companyBreakdown.map((c) => c.pending),
+        backgroundColor: '#ffc107',
+        borderRadius:    4,
+      },
+      {
+        label:           'In Progress',
+        data:            companyBreakdown.map((c) => c.in_progress),
+        backgroundColor: '#0d6efd',
+        borderRadius:    4,
+      },
+      {
+        label:           'Completed',
+        data:            companyBreakdown.map((c) => c.completed),
+        backgroundColor: '#198754',
+        borderRadius:    4,
+      },
+    ],
   };
 
-  const doughnutOptions = {
+  const companyBarOptions = {
     responsive: true,
     plugins: {
-      legend: { position: 'right' },
-      title:  { display: true, text: 'Status Distribution' },
+      legend: { position: 'top' },
+      title:  { display: false },
+    },
+    scales: {
+      x: { stacked: true },
+      y: { stacked: true, ticks: { precision: 0 } },
     },
   };
 
@@ -136,7 +152,7 @@ export default function Dashboard() {
         </h1>
         <Link to="/shipments/new" className="btn btn-primary">
           <i className="bi bi-plus-lg me-2" />
-          New Issue
+          New Ticket
         </Link>
       </div>
 
@@ -145,7 +161,7 @@ export default function Dashboard() {
         <StatCard
           icon="bi-truck"
           value={stats.active_shipments}
-          label="Active Issues"
+          label="Active Tickets"
           colorClass="primary"
         />
         <StatCard
@@ -185,14 +201,17 @@ export default function Dashboard() {
         <div className="col-lg-4">
           <div className="content-card h-100">
             <div className="card-header-custom">
-              <i className="bi bi-pie-chart" />
-              Status Breakdown
+              <i className="bi bi-building" />
+              Status by Company
             </div>
-            <div className="p-3 d-flex align-items-center justify-content-center">
-              {statusDist.length > 0 ? (
-                <Doughnut data={doughnutData} options={doughnutOptions} />
+            <div className="p-3">
+              {companyBreakdown.length === 0 ? (
+                <p className="text-muted text-center py-4">
+                  <i className="bi bi-inbox d-block fs-3 mb-2" />
+                  No data yet
+                </p>
               ) : (
-                <p className="text-muted">No data available</p>
+                <Bar data={companyBarData} options={companyBarOptions} />
               )}
             </div>
           </div>
@@ -210,10 +229,10 @@ export default function Dashboard() {
             </div>
             <div className="p-3 d-flex flex-column gap-2">
               <Link to="/shipments/new" className="btn btn-outline-primary text-start d-flex align-items-center gap-2">
-                <i className="bi bi-plus-circle" /> New Issue
+                <i className="bi bi-plus-circle" /> New Ticket
               </Link>
               <Link to="/shipments" className="btn btn-outline-secondary text-start d-flex align-items-center gap-2">
-                <i className="bi bi-list-ul" /> All Issues
+                <i className="bi bi-list-ul" /> All Tickets
               </Link>
               <Link to="/reports" className="btn btn-outline-secondary text-start d-flex align-items-center gap-2">
                 <i className="bi bi-file-earmark-bar-graph" /> Run Report
@@ -230,7 +249,7 @@ export default function Dashboard() {
           <div className="content-card">
             <div className="card-header-custom d-flex justify-content-between align-items-center">
               <span>
-                <i className="bi bi-clock-history me-1" /> Recent Issues
+                <i className="bi bi-clock-history me-1" /> Recent Tickets
               </span>
               <Link to="/shipments" className="btn btn-sm btn-outline-primary">
                 View All
@@ -241,6 +260,7 @@ export default function Dashboard() {
                 <thead className="table-light">
                   <tr>
                     <th>Order #</th>
+                    <th>Company</th>
                     <th>Driver</th>
                     <th>Pickup</th>
                     <th>Delivery</th>
@@ -251,8 +271,8 @@ export default function Dashboard() {
                 <tbody>
                   {recent.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="text-center text-muted py-4">
-                        No recent issues found
+                      <td colSpan={7} className="text-center text-muted py-4">
+                        No recent tickets found
                       </td>
                     </tr>
                   ) : (
@@ -263,6 +283,7 @@ export default function Dashboard() {
                             #{s.order_no || s.id}
                           </Link>
                         </td>
+                        <td>{s.company_name || '—'}</td>
                         <td>{s.driver_name || '—'}</td>
                         <td>{s.pickup_location || '—'}</td>
                         <td>{s.delivery_location || '—'}</td>

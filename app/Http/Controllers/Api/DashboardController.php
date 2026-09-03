@@ -53,7 +53,7 @@ class DashboardController extends Controller
         $recentShipments = $this->baseQuery($user)
             ->orderBy('created_at', 'desc')
             ->limit(10)
-            ->get(['id', 'order_no', 'load_no', 'driver_name', 'status', 'total_pay',
+            ->get(['id', 'order_no', 'load_no', 'driver_name', 'company_name', 'status', 'total_pay',
                    'pickup_location', 'delivery_location', 'created_at']);
 
         $months = [];
@@ -85,6 +85,30 @@ class DashboardController extends Controller
             ->get()
             ->map(fn ($row) => ['status' => $row->status, 'count' => (int) $row->count]);
 
+        // Per-company_name ticket status breakdown
+        $pendingStatuses     = ['Open'];
+        $inProgressStatuses  = ['Dispatched','Shipper','On Route','Empty','Receiver','Trailer','Truck Breakdown','BOL Received','TONU','Dispute'];
+        $completedStatuses   = ['Invoice Sent','Invoice Paid','Invoice Issue','Cancel','Delivered'];
+
+        $rawCompanyRows = $this->baseQuery($user)
+            ->whereNotNull('company_name')
+            ->where('company_name', '!=', '')
+            ->select('company_name', 'status', DB::raw('COUNT(*) as cnt'))
+            ->groupBy('company_name', 'status')
+            ->get();
+
+        $companyBreakdown = [];
+        foreach ($rawCompanyRows as $row) {
+            $name = $row->company_name;
+            if (!isset($companyBreakdown[$name])) {
+                $companyBreakdown[$name] = ['company_name' => $name, 'pending' => 0, 'in_progress' => 0, 'completed' => 0];
+            }
+            $cnt = (int) $row->cnt;
+            if (in_array($row->status, $pendingStatuses))         $companyBreakdown[$name]['pending']     += $cnt;
+            elseif (in_array($row->status, $inProgressStatuses))  $companyBreakdown[$name]['in_progress'] += $cnt;
+            elseif (in_array($row->status, $completedStatuses))   $companyBreakdown[$name]['completed']   += $cnt;
+        }
+
         return response()->json([
             'data' => [
                 'stats' => [
@@ -97,7 +121,8 @@ class DashboardController extends Controller
                     'months'              => $months,
                     'status_distribution' => $statusDistribution,
                 ],
-                'recent_shipments' => $recentShipments,
+                'recent_shipments'  => $recentShipments,
+                'company_breakdown' => array_values($companyBreakdown),
             ],
         ]);
     }

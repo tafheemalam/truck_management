@@ -28,6 +28,11 @@ export default function Companies() {
   const [slugInput,      setSlugInput]      = useState('');
   const [slugError,      setSlugError]      = useState('');
 
+  // Extend trial modal
+  const [trialModal,     setTrialModal]     = useState(null); // { id, name, trial_ends_at }
+  const [trialDate,      setTrialDate]      = useState('');
+  const [trialError,     setTrialError]     = useState('');
+
   const { data, isLoading, isError } = useQuery({
     queryKey: ['sa-companies', search],
     queryFn:  () => saService.getCompanies({ search }),
@@ -74,6 +79,34 @@ export default function Companies() {
       setSlugError(msg);
     },
   });
+
+  const trialMutation = useMutation({
+    mutationFn: ({ id, trial_end }) => saService.updateCompany(id, { trial_end }),
+    onSuccess: () => {
+      toast.success('Trial period extended.');
+      queryClient.invalidateQueries({ queryKey: ['sa-companies'] });
+      setTrialModal(null);
+    },
+    onError: (err) => toast.error(err.userMessage || 'Failed to extend trial'),
+  });
+
+  const openTrialModal = (c) => {
+    const defaultDate = new Date();
+    defaultDate.setDate(defaultDate.getDate() + 14);
+    setTrialModal({ id: c.id, name: c.company_name || c.name });
+    setTrialDate(defaultDate.toISOString().substring(0, 10));
+    setTrialError('');
+  };
+
+  const handleTrialSave = () => {
+    if (!trialDate) { setTrialError('Please select a date.'); return; }
+    if (trialDate <= new Date().toISOString().substring(0, 10)) {
+      setTrialError('Trial end date must be in the future.');
+      return;
+    }
+    setTrialError('');
+    trialMutation.mutate({ id: trialModal.id, trial_end: trialDate });
+  };
 
   const openSlugModal = (c) => {
     setSlugModal({ id: c.id, name: c.company_name || c.name });
@@ -218,6 +251,17 @@ export default function Companies() {
                       </td>
                       <td>
                         <div className="d-flex gap-1 flex-wrap">
+                          {/* Extend Trial button */}
+                          {c.status === 'trial' && (
+                            <button
+                              className="btn btn-xs btn-outline-info"
+                              style={{ padding: '2px 8px', fontSize: '0.75rem', whiteSpace: 'nowrap' }}
+                              onClick={() => openTrialModal(c)}
+                            >
+                              <i className="bi bi-calendar-plus me-1" />Extend Trial
+                            </button>
+                          )}
+
                           {/* Suspend button */}
                           {c.status !== 'suspended' && c.status !== 'inactive' && (
                             <button
@@ -277,6 +321,72 @@ export default function Companies() {
           </div>
         )}
       </div>
+
+      {/* Extend Trial Modal */}
+      {trialModal && (
+        <>
+          <div
+            className="modal-backdrop fade show"
+            style={{ zIndex: 1050 }}
+            onClick={() => !trialMutation.isPending && setTrialModal(null)}
+          />
+          <div className="modal fade show d-block" style={{ zIndex: 1055 }} tabIndex="-1">
+            <div className="modal-dialog modal-dialog-centered">
+              <div className="modal-content">
+                <div className="modal-header">
+                  <h5 className="modal-title">
+                    <i className="bi bi-calendar-plus text-info me-2" />
+                    Extend Trial — {trialModal.name}
+                  </h5>
+                  <button
+                    type="button"
+                    className="btn-close"
+                    onClick={() => setTrialModal(null)}
+                    disabled={trialMutation.isPending}
+                  />
+                </div>
+                <div className="modal-body">
+                  <label className="form-label fw-semibold">New Trial End Date</label>
+                  <input
+                    type="date"
+                    className={`form-control ${trialError ? 'is-invalid' : ''}`}
+                    value={trialDate}
+                    min={new Date().toISOString().substring(0, 10)}
+                    onChange={(e) => { setTrialDate(e.target.value); setTrialError(''); }}
+                    autoFocus
+                  />
+                  {trialError && <div className="invalid-feedback">{trialError}</div>}
+                  <small className="text-muted mt-2 d-block">
+                    The company's trial access will be extended to this date.
+                  </small>
+                </div>
+                <div className="modal-footer">
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => setTrialModal(null)}
+                    disabled={trialMutation.isPending}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-info text-white"
+                    onClick={handleTrialSave}
+                    disabled={trialMutation.isPending || !trialDate}
+                  >
+                    {trialMutation.isPending ? (
+                      <><span className="spinner-border spinner-border-sm me-2" />Saving…</>
+                    ) : (
+                      <><i className="bi bi-calendar-check me-2" />Extend Trial</>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
 
       {/* Slug Edit Modal */}
       {slugModal && (

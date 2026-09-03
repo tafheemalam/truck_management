@@ -144,6 +144,74 @@ if (!migrationRecorded($db, $m4)) {
     echo "- Migration already recorded: $m4\n";
 }
 
+$m5 = '2026_08_21_000001_add_company_name_to_shipments_table';
+
+// ── shipments.company_name ────────────────────────────────────
+$colExists = count($db->select("SHOW COLUMNS FROM `shipments` LIKE 'company_name'")) > 0;
+if (!$colExists) {
+    $db->statement("ALTER TABLE `shipments` ADD COLUMN `company_name` VARCHAR(255) NULL AFTER `company_id`");
+    echo "✓ Added column: shipments.company_name\n";
+} else {
+    echo "- Column already exists: shipments.company_name\n";
+}
+
+if (!migrationRecorded($db, $m5)) {
+    recordMigration($db, $m5);
+    echo "✓ Recorded migration: $m5\n";
+} else {
+    echo "- Migration already recorded: $m5\n";
+}
+
+$m6 = '2026_08_22_000001_create_shipment_attachments_table';
+
+// ── shipment_attachments ──────────────────────────────────────
+if (!tableExists($db, 'shipment_attachments')) {
+    $db->statement('CREATE TABLE `shipment_attachments` (
+        `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        `shipment_id` BIGINT UNSIGNED NOT NULL,
+        `original_name` VARCHAR(255) NOT NULL,
+        `stored_path` VARCHAR(500) NOT NULL,
+        `mime_type` VARCHAR(100) NULL,
+        `file_size` BIGINT UNSIGNED NOT NULL DEFAULT 0,
+        `uploaded_by` BIGINT UNSIGNED NULL,
+        `created_at` TIMESTAMP NULL,
+        `updated_at` TIMESTAMP NULL,
+        FOREIGN KEY (`shipment_id`) REFERENCES `shipments`(`id`) ON DELETE CASCADE,
+        FOREIGN KEY (`uploaded_by`) REFERENCES `users`(`id`) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+    echo "✓ Created table: shipment_attachments\n";
+} else {
+    echo "- Table already exists: shipment_attachments\n";
+}
+
+if (!migrationRecorded($db, $m6)) {
+    recordMigration($db, $m6);
+    echo "✓ Recorded migration: $m6\n";
+} else {
+    echo "- Migration already recorded: $m6\n";
+}
+
+$m7 = '2026_08_22_000002_change_shipment_dates_to_datetime';
+
+// ── shipments.pickup_date / delivery_date → DATETIME ─────────
+$pickupType = $db->selectOne("SELECT DATA_TYPE FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'shipments' AND COLUMN_NAME = 'pickup_date'");
+if ($pickupType && strtolower($pickupType->DATA_TYPE) === 'date') {
+    $db->statement("ALTER TABLE `shipments`
+        MODIFY COLUMN `pickup_date` DATETIME NULL,
+        MODIFY COLUMN `delivery_date` DATETIME NULL");
+    echo "✓ Changed shipments.pickup_date and delivery_date from DATE to DATETIME\n";
+} else {
+    echo "- shipments date columns already DATETIME\n";
+}
+
+if (!migrationRecorded($db, $m7)) {
+    recordMigration($db, $m7);
+    echo "✓ Recorded migration: $m7\n";
+} else {
+    echo "- Migration already recorded: $m7\n";
+}
+
 // ── deduplicate roles ─────────────────────────────────────────
 // The seeder uses insertOrIgnore but the roles table has no unique
 // constraint, so running the seeder twice creates duplicate rows.

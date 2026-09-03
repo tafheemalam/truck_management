@@ -1,10 +1,30 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { shipmentService, userService } from '../../api/client';
 import { useAuth } from '../../contexts/AuthContext';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
+
+function formatSize(bytes) {
+  if (!bytes) return '';
+  if (bytes >= 1048576) return `${(bytes / 1048576).toFixed(1)} MB`;
+  return `${Math.round(bytes / 1024)} KB`;
+}
+
+function toDatetimeLocal(value) {
+  if (!value) return '';
+  const d = new Date(String(value));
+  if (isNaN(d.getTime())) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function AttachmentIcon({ mimeType }) {
+  if (mimeType?.startsWith('image/')) return <i className="bi bi-file-image text-info" />;
+  if (mimeType === 'application/pdf')  return <i className="bi bi-file-pdf text-danger" />;
+  return <i className="bi bi-file-earmark text-secondary" />;
+}
 
 const STATUSES = [
   'Open','Dispatched','Shipper','On Route','Empty',
@@ -41,7 +61,11 @@ export default function ShipmentForm() {
   const { user }    = useAuth();
   const isEdit      = Boolean(id);
 
-  const [form, setForm] = useState(EMPTY_FORM);
+  const [form, setForm]                   = useState(EMPTY_FORM);
+  const [pendingFiles, setPendingFiles]   = useState([]);
+  const [existingAtts, setExistingAtts]   = useState([]);
+  const [uploadingFiles, setUploadingFiles] = useState(false);
+  const fileInputRef                      = useRef();
 
   const { data: shipmentData, isLoading: shipmentLoading } = useQuery({
     queryKey: ['shipment', id],
@@ -61,6 +85,7 @@ export default function ShipmentForm() {
     if (shipmentData) {
       const s = shipmentData?.data ?? shipmentData?.shipment ?? shipmentData ?? {};
       setExistingOrderNo(s.order_no || '');
+      setExistingAtts(s.attachments || []);
       setForm({
         company_name:      s.company_name      || '',
         summary:           s.summary           || '',
@@ -70,8 +95,8 @@ export default function ShipmentForm() {
         load_no:           s.load_no           || '',
         truck_no:          s.truck_no          || '',
         weight:            s.weight            ?? '',
-        pickup_date:       s.pickup_date   ? String(s.pickup_date).substring(0, 10)   : '',
-        delivery_date:     s.delivery_date ? String(s.delivery_date).substring(0, 10) : '',
+        pickup_date:       toDatetimeLocal(s.pickup_date),
+        delivery_date:     toDatetimeLocal(s.delivery_date),
         detention:         s.detention         ?? '',
         total_pay:         s.total_pay         ?? '',
         total_miles:       s.total_miles       ?? '',
@@ -104,14 +129,32 @@ export default function ShipmentForm() {
   const mutation = useMutation({
     mutationFn: (data) =>
       isEdit ? shipmentService.update(id, data) : shipmentService.create(data),
-    onSuccess: (res) => {
-      toast.success(isEdit ? 'Issue updated successfully' : 'Issue created successfully');
+    onSuccess: async (res) => {
+      const newId = res?.data?.id || res?.shipment?.id || res?.id || id;
+      if (pendingFiles.length > 0) {
+        setUploadingFiles(true);
+        try {
+          const fd = new FormData();
+          pendingFiles.forEach((f) => fd.append('files[]', f));
+          await shipmentService.uploadAttachments(newId, fd);
+        } catch {
+          toast.error('Ticket saved but some attachments failed to upload');
+        } finally {
+          setUploadingFiles(false);
+        }
+      }
+      toast.success(isEdit ? 'Ticket updated successfully' : 'Ticket created successfully');
       queryClient.invalidateQueries({ queryKey: ['shipments'] });
       if (isEdit) queryClient.invalidateQueries({ queryKey: ['shipment', id] });
-      const newId = res?.data?.id || res?.shipment?.id || res?.id || id;
       navigate(`/shipments/${newId}`);
     },
     onError: (err) => toast.error(err.userMessage || 'Failed to save issue'),
+  });
+
+  const deleteAttMutation = useMutation({
+    mutationFn: (attId) => shipmentService.deleteAttachment(id, attId),
+    onSuccess: (_, attId) => setExistingAtts((prev) => prev.filter((a) => a.id !== attId)),
+    onError: () => toast.error('Failed to delete attachment'),
   });
 
   const handleSubmit = (e) => {
@@ -147,7 +190,7 @@ export default function ShipmentForm() {
       <div className="page-header">
         <h1 className="page-title">
           <i className={`bi ${isEdit ? 'bi-pencil-square' : 'bi-plus-circle'} me-2 text-primary`} />
-          {isEdit ? 'Edit Issue' : 'New Issue'}
+          {isEdit ? 'Edit Ticket' : 'New Ticket'}
         </h1>
         <button
           className="btn btn-outline-secondary"
@@ -167,7 +210,7 @@ export default function ShipmentForm() {
             <div className="content-card mb-4">
               <div className="card-header-custom">
                 <i className="bi bi-truck" />
-                Issue Details
+                Ticket Details
               </div>
               <div className="p-4">
                 <div className="row g-3">
@@ -181,7 +224,7 @@ export default function ShipmentForm() {
                       name="summary"
                       value={form.summary}
                       onChange={handleChange}
-                      placeholder="Brief summary of the issue"
+                      placeholder="Brief summary of the ticket"
                     />
                   </div>
 
@@ -265,7 +308,7 @@ export default function ShipmentForm() {
                       name="truck_no"
                       value={form.truck_no}
                       onChange={handleChange}
-                      placeholder="TRK-42"
+                      placeholder="e.g. TRK42"
                     />
                   </div>
 
@@ -283,9 +326,9 @@ export default function ShipmentForm() {
                     />
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label fw-semibold">Pickup Date</label>
+                    <label className="form-label fw-semibold">Pickup Date &amp; Time</label>
                     <input
-                      type="date"
+                      type="datetime-local"
                       className="form-control"
                       name="pickup_date"
                       value={form.pickup_date}
@@ -293,9 +336,9 @@ export default function ShipmentForm() {
                     />
                   </div>
                   <div className="col-md-4">
-                    <label className="form-label fw-semibold">Delivery Date</label>
+                    <label className="form-label fw-semibold">Delivery Date &amp; Time</label>
                     <input
-                      type="date"
+                      type="datetime-local"
                       className="form-control"
                       name="delivery_date"
                       value={form.delivery_date}
@@ -306,7 +349,7 @@ export default function ShipmentForm() {
 
                   {/* Detention + Total Pay + Total Miles */}
                   <div className="col-md-4">
-                    <label className="form-label fw-semibold">Detention ($$$)</label>
+                    <label className="form-label fw-semibold">Accessorial ($)</label>
                     <div className="input-group">
                       <span className="input-group-text">$</span>
                       <input
@@ -384,7 +427,7 @@ export default function ShipmentForm() {
                       name="trailer_no"
                       value={form.trailer_no}
                       onChange={handleChange}
-                      placeholder="TRL-101"
+                      placeholder="e.g. TRL101"
                     />
                   </div>
                   <div className="col-md-4">
@@ -414,7 +457,7 @@ export default function ShipmentForm() {
             </div>
           </div>
 
-          {/* ── Right column: Status & Assignment ── */}
+          {/* ── Right column: Status & Assignment + Attachments ── */}
           <div className="col-lg-4">
             <div className="content-card">
               <div className="card-header-custom">
@@ -466,9 +509,14 @@ export default function ShipmentForm() {
                   <button
                     type="submit"
                     className="btn btn-primary py-2 fw-semibold"
-                    disabled={mutation.isPending}
+                    disabled={mutation.isPending || uploadingFiles}
                   >
-                    {mutation.isPending ? (
+                    {uploadingFiles ? (
+                      <>
+                        <span className="spinner-border spinner-border-sm me-2" />
+                        Uploading files…
+                      </>
+                    ) : mutation.isPending ? (
                       <>
                         <span className="spinner-border spinner-border-sm me-2" />
                         Saving…
@@ -476,7 +524,7 @@ export default function ShipmentForm() {
                     ) : (
                       <>
                         <i className={`bi ${isEdit ? 'bi-check-circle' : 'bi-plus-circle'} me-2`} />
-                        {isEdit ? 'Update Issue' : 'Create Issue'}
+                        {isEdit ? 'Update Ticket' : 'Create Ticket'}
                       </>
                     )}
                   </button>
@@ -484,11 +532,104 @@ export default function ShipmentForm() {
                     type="button"
                     className="btn btn-outline-secondary"
                     onClick={() => navigate(isEdit ? `/shipments/${id}` : '/shipments')}
-                    disabled={mutation.isPending}
+                    disabled={mutation.isPending || uploadingFiles}
                   >
                     Cancel
                   </button>
                 </div>
+              </div>
+            </div>
+
+            {/* Attachments card */}
+            <div className="content-card mt-4">
+              <div className="card-header-custom">
+                <i className="bi bi-paperclip" />
+                Attachments
+              </div>
+              <div className="p-3">
+                {/* Existing attachments (edit mode) */}
+                {existingAtts.length > 0 && (
+                  <div className="mb-3">
+                    {existingAtts.map((att) => (
+                      <div
+                        key={att.id}
+                        className="d-flex align-items-center gap-2 p-2 rounded border mb-1"
+                        style={{ fontSize: '0.82rem' }}
+                      >
+                        <AttachmentIcon mimeType={att.mime_type} />
+                        <a
+                          href={`/uploads/shipments/${att.stored_path}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-truncate flex-grow-1 text-decoration-none"
+                          title={att.original_name}
+                        >
+                          {att.original_name}
+                        </a>
+                        <span className="text-muted flex-shrink-0">{formatSize(att.file_size)}</span>
+                        <button
+                          type="button"
+                          className="btn btn-link p-0 text-danger flex-shrink-0"
+                          style={{ fontSize: '0.8rem' }}
+                          title="Remove"
+                          onClick={() => deleteAttMutation.mutate(att.id)}
+                          disabled={deleteAttMutation.isPending}
+                        >
+                          <i className="bi bi-trash3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Pending new files */}
+                {pendingFiles.length > 0 && (
+                  <div className="mb-2">
+                    {pendingFiles.map((f, i) => (
+                      <div
+                        key={i}
+                        className="d-flex align-items-center gap-2 p-2 rounded border border-primary mb-1"
+                        style={{ fontSize: '0.82rem', background: '#f0f4ff' }}
+                      >
+                        <AttachmentIcon mimeType={f.type} />
+                        <span className="text-truncate flex-grow-1">{f.name}</span>
+                        <span className="text-muted flex-shrink-0">{formatSize(f.size)}</span>
+                        <button
+                          type="button"
+                          className="btn btn-link p-0 text-danger flex-shrink-0"
+                          style={{ fontSize: '0.8rem' }}
+                          onClick={() => setPendingFiles((prev) => prev.filter((_, j) => j !== i))}
+                        >
+                          <i className="bi bi-x-lg" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary btn-sm w-100"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <i className="bi bi-paperclip me-2" />
+                  Add Files (Images / PDF)
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  multiple
+                  className="d-none"
+                  accept=".jpg,.jpeg,.png,.gif,.pdf"
+                  onChange={(e) => {
+                    const files = Array.from(e.target.files);
+                    e.target.value = '';
+                    setPendingFiles((prev) => [...prev, ...files]);
+                  }}
+                />
+                <p className="text-muted mt-2 mb-0" style={{ fontSize: '0.75rem' }}>
+                  Accepted: JPG, PNG, GIF, PDF · Max 20 MB each
+                </p>
               </div>
             </div>
           </div>

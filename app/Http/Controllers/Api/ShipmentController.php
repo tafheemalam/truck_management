@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\Shipment;
+use App\Models\ShipmentAttachment;
 use App\Models\ShipmentStatusHistory;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class ShipmentController extends Controller
 {
@@ -27,6 +29,7 @@ class ShipmentController extends Controller
         $companyId = $user->company_id;
 
         $query = Shipment::forCompany($companyId)
+            ->withCount('attachments')
             ->with(['createdBy:id,first_name,last_name', 'assignedUsers']);
 
         // Regular users only see shipments they're assigned to
@@ -54,13 +57,18 @@ class ShipmentController extends Controller
             $query->whereDate('pickup_date', '<=', $to);
         }
 
+        if ($company = $request->input('company')) {
+            $query->where('company_name', 'like', '%' . $company . '%');
+        }
+
         if ($search = $request->input('search')) {
             $query->where(function ($q) use ($search) {
-                $q->where('load_no',     'like', '%' . $search . '%')
+                $q->where('load_no',      'like', '%' . $search . '%')
                   ->orWhere('driver_name',  'like', '%' . $search . '%')
                   ->orWhere('broker_name',  'like', '%' . $search . '%')
                   ->orWhere('truck_no',     'like', '%' . $search . '%')
-                  ->orWhere('order_no',     'like', '%' . $search . '%');
+                  ->orWhere('order_no',     'like', '%' . $search . '%')
+                  ->orWhere('company_name', 'like', '%' . $search . '%');
             });
         }
 
@@ -143,7 +151,7 @@ class ShipmentController extends Controller
     {
         $user     = $request->user();
         $shipment = Shipment::forCompany($user->company_id)
-            ->with(['company:id,name', 'createdBy:id,first_name,last_name', 'assignedUsers', 'statusHistory.changedBy:id,first_name,last_name'])
+            ->with(['company:id,name', 'createdBy:id,first_name,last_name', 'assignedUsers', 'statusHistory.changedBy:id,first_name,last_name', 'attachments'])
             ->findOrFail($id);
 
         if (!$this->canAccessShipment($user, $shipment)) {
@@ -151,6 +159,69 @@ class ShipmentController extends Controller
         }
 
         return response()->json(['data' => $shipment]);
+    }
+
+    public function storeAttachments(Request $request, int $id)
+    {
+        $user     = $request->user();
+        $shipment = Shipment::forCompany($user->company_id)->findOrFail($id);
+
+        if (!$this->canAccessShipment($user, $shipment)) {
+            return response()->json(['message' => 'Access denied.'], 403);
+        }
+
+        $request->validate([
+            'files'   => ['required', 'array', 'max:10'],
+            'files.*' => ['file', 'max:20480', 'mimes:jpg,jpeg,png,gif,pdf'],
+        ]);
+
+        $uploadDir = public_path("uploads/shipments/{$user->company_id}");
+        if (!is_dir($uploadDir)) {
+            mkdir($uploadDir, 0755, true);
+        }
+
+        $saved = [];
+        foreach ($request->file('files') as $file) {
+            $ext          = $file->getClientOriginalExtension();
+            $storedName   = Str::uuid() . ($ext ? ".{$ext}" : '');
+            $originalName = $file->getClientOriginalName();
+            $mimeType     = $file->getClientMimeType();
+            $fileSize     = $file->getSize();
+
+            $file->move($uploadDir, $storedName);
+
+            $saved[] = ShipmentAttachment::create([
+                'shipment_id'   => $shipment->id,
+                'original_name' => $originalName,
+                'stored_path'   => "{$user->company_id}/{$storedName}",
+                'mime_type'     => $mimeType,
+                'file_size'     => $fileSize,
+                'uploaded_by'   => $user->id,
+            ]);
+        }
+
+        return response()->json(['data' => $saved], 201);
+    }
+
+    public function deleteAttachment(Request $request, int $id, int $attId)
+    {
+        $user     = $request->user();
+        $shipment = Shipment::forCompany($user->company_id)->findOrFail($id);
+
+        if (!$this->canAccessShipment($user, $shipment)) {
+            return response()->json(['message' => 'Access denied.'], 403);
+        }
+
+        $att = ShipmentAttachment::where('shipment_id', $shipment->id)->findOrFail($attId);
+
+        $filePath = public_path('uploads/shipments/' . $att->stored_path);
+        if (file_exists($filePath)) {
+            @unlink($filePath);
+        }
+
+        $att->delete();
+
+        return response()->json(['message' => 'Attachment deleted.']);
     }
 
     public function update(Request $request, int $id)

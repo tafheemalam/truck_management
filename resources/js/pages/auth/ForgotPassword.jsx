@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { authService } from '../../api/client';
+import CargoBrandLogo from '../../components/common/CargoBrandLogo';
 
 export default function ForgotPassword() {
   const [email,   setEmail]   = useState('');
@@ -27,10 +28,9 @@ export default function ForgotPassword() {
   return (
     <div className="auth-page">
       <div className="auth-card">
-        <div className="auth-logo">
-          <i className="bi bi-truck-front-fill" />
+        <div className="auth-logo d-flex justify-content-center">
+          <CargoBrandLogo size="lg" theme="light" />
         </div>
-        <h2>Cargo Booking</h2>
 
         {sent ? (
           <div className="text-center">

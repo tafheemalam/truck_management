@@ -12,7 +12,7 @@ const REPORT_TYPES = [
   { key: 'by_status',  label: 'By Status',      icon: 'bi-tags' },
   { key: 'by_truck',   label: 'By Truck',       icon: 'bi-truck' },
   { key: 'revenue',    label: 'Revenue',         icon: 'bi-currency-dollar' },
-  { key: 'detention',  label: 'Detention',       icon: 'bi-clock-history' },
+  { key: 'detention',  label: 'Accessorial',      icon: 'bi-clock-history' },
 ];
 
 const STATUSES = [
@@ -187,7 +187,7 @@ export default function Reports() {
             <StatCard
               icon="bi-truck"
               value={summary.total_shipments?.toLocaleString()}
-              label="Total Issues"
+              label="Total Tickets"
               color="primary"
             />
             <StatCard
@@ -205,7 +205,7 @@ export default function Reports() {
             <StatCard
               icon="bi-clock"
               value={summary.total_detention != null ? `$${Number(summary.total_detention).toLocaleString()}` : null}
-              label="Total Detention"
+              label="Total Accessorial"
               color="warning"
             />
           </div>
@@ -256,10 +256,10 @@ function ReportTable({ type, rows }) {
         <thead className="table-light">
           <tr>
             <th>{nameLabel}</th>
-            <th>Issues</th>
+            <th>Tickets</th>
             <th>Revenue</th>
             <th>Miles</th>
-            <th>Detention</th>
+            <th>Accessorial</th>
             <th>Rev/Mile</th>
           </tr>
         </thead>
@@ -315,15 +315,15 @@ function ReportTable({ type, rows }) {
 
   if (type === 'revenue' || type === 'detention') {
     const valKey   = type === 'revenue' ? 'total_pay' : 'detention';
-    const valLabel = type === 'revenue' ? 'Revenue'   : 'Detention';
+    const valLabel = type === 'revenue' ? 'Revenue'   : 'Accessorial';
     return (
       <table className="table table-hover mb-0">
         <thead className="table-light">
           <tr>
             <th>Period</th>
             <th>{valLabel}</th>
-            <th>Issues</th>
-            <th>Avg Per Issue</th>
+            <th>Tickets</th>
+            <th>Avg Per Ticket</th>
           </tr>
         </thead>
         <tbody>

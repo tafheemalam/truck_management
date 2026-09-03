@@ -27,6 +27,7 @@ class Shipment extends Model
 
     protected $fillable = [
         'company_id',
+        'company_name',
         'order_no',
         'driver_name',
         'broker_name',
@@ -54,8 +55,8 @@ class Shipment extends Model
             'detention'     => 'decimal:2',
             'total_pay'     => 'decimal:2',
             'total_miles'   => 'decimal:2',
-            'pickup_date'   => 'date',
-            'delivery_date' => 'date',
+            'pickup_date'   => 'datetime',
+            'delivery_date' => 'datetime',
         ];
     }
 
@@ -88,6 +89,11 @@ class Shipment extends Model
     public function statusHistory()
     {
         return $this->hasMany(ShipmentStatusHistory::class)->orderBy('changed_at', 'desc');
+    }
+
+    public function attachments()
+    {
+        return $this->hasMany(ShipmentAttachment::class)->orderBy('created_at', 'asc');
     }
 
     /*

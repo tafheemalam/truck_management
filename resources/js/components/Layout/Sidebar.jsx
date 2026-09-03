@@ -1,6 +1,7 @@
 import React from 'react';
 import { NavLink, Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
+import CargoBrandLogo from '../common/CargoBrandLogo';
 
 const SA_MENU = [
   { to: '/sa/dashboard',     icon: 'bi-speedometer2',   label: 'Dashboard' },
@@ -13,7 +14,7 @@ const SA_MENU = [
 
 const COMPANY_MENU = [
   { to: '/dashboard',     icon: 'bi-speedometer2',   label: 'Dashboard',           menuKey: 'dashboard', minRole: 3 },
-  { to: '/shipments',     icon: 'bi-truck',          label: 'Issues',              menuKey: 'shipments', minRole: 3 },
+  { to: '/shipments',     icon: 'bi-truck',          label: 'Tickets',             menuKey: 'shipments', minRole: 3 },
   { to: '/message-board', icon: 'bi-chat-dots',      label: 'Message Board',                             minRole: 3 },
   { to: '/reports',       icon: 'bi-bar-chart-line', label: 'Reports',             menuKey: 'reports',   minRole: 3 },
   { to: '/users',         icon: 'bi-people',         label: 'Users',               menuKey: 'users',     minRole: 2 },
@@ -43,8 +44,7 @@ export default function Sidebar({ isOpen, onClose }) {
         {/* Brand */}
         <div className="sidebar-brand">
           <Link to={isSA ? '/sa/dashboard' : '/dashboard'} onClick={onClose}>
-            <i className="bi bi-truck-front-fill" style={{ fontSize: '1.4rem' }} />
-            <span>Cargo Shipping</span>
+            <CargoBrandLogo size="sm" theme="dark" />
           </Link>
         </div>
 

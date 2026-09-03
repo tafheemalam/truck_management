@@ -52,10 +52,11 @@ export default function SaDashboard() {
     );
   }
 
-  const stats    = data?.stats    || {};
-  const charts   = data?.charts   || {};
-  const recent   = data?.recent_requests || [];
-  const expiring = data?.expiring_trials || [];
+  const stats          = data?.stats    || {};
+  const charts         = data?.charts   || {};
+  const recent         = data?.recent_requests  || [];
+  const expiring       = data?.expiring_trials  || [];
+  const companyTickets = data?.company_tickets  || [];
 
   const months = charts.months || [];
 
@@ -164,11 +165,42 @@ export default function SaDashboard() {
         <div className="col-lg-4">
           <div className="content-card h-100">
             <div className="card-header-custom">
-              <i className="bi bi-pie-chart" />
-              Status Breakdown
+              <i className="bi bi-building" />
+              Ticket Status by Company
             </div>
-            <div className="p-3 d-flex align-items-center justify-content-center">
-              <Doughnut data={doughnutData} options={doughnutOptions} />
+            <div className="table-responsive">
+              <table className="table table-hover mb-0" style={{ fontSize: '0.82rem' }}>
+                <thead className="table-light">
+                  <tr>
+                    <th>Company</th>
+                    <th className="text-center text-warning">Pending</th>
+                    <th className="text-center text-primary">In Progress</th>
+                    <th className="text-center text-success">Completed</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {companyTickets.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="text-center text-muted py-3">No data</td>
+                    </tr>
+                  ) : (
+                    companyTickets.map((c, i) => (
+                      <tr key={i}>
+                        <td className="fw-semibold">{c.company_name}</td>
+                        <td className="text-center">
+                          {c.pending > 0 ? <span className="badge text-bg-warning">{c.pending}</span> : <span className="text-muted">—</span>}
+                        </td>
+                        <td className="text-center">
+                          {c.in_progress > 0 ? <span className="badge text-bg-primary">{c.in_progress}</span> : <span className="text-muted">—</span>}
+                        </td>
+                        <td className="text-center">
+                          {c.completed > 0 ? <span className="badge text-bg-success">{c.completed}</span> : <span className="text-muted">—</span>}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
         </div>

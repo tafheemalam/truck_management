@@ -8,6 +8,12 @@ import LoadingSpinner from '../../components/common/LoadingSpinner';
 import ConfirmModal from '../../components/common/ConfirmModal';
 import { formatDate, formatDateTime } from '../../utils/format';
 
+function formatSize(bytes) {
+  if (!bytes) return '';
+  if (bytes >= 1048576) return `${(bytes / 1048576).toFixed(1)} MB`;
+  return `${Math.round(bytes / 1024)} KB`;
+}
+
 const STATUSES = [
   'Open','Dispatched','Shipper','On Route','Empty',
   'Invoice Sent','Invoice Paid','Invoice Issue','Receiver',
@@ -35,9 +41,10 @@ export default function ShipmentView() {
   const navigate    = useNavigate();
   const queryClient = useQueryClient();
 
-  const [newStatus,  setNewStatus]  = useState('');
-  const [statusNote, setStatusNote] = useState('');
-  const [showDelete, setShowDelete] = useState(false);
+  const [newStatus,   setNewStatus]  = useState('');
+  const [statusNote,  setStatusNote] = useState('');
+  const [showDelete,  setShowDelete] = useState(false);
+  const [deleteAttId, setDeleteAttId] = useState(null);
 
   const { data, isPending, isError } = useQuery({
     queryKey: ['shipment', id],
@@ -59,11 +66,20 @@ export default function ShipmentView() {
   const deleteMutation = useMutation({
     mutationFn: () => shipmentService.delete(id),
     onSuccess: () => {
-      toast.success('Issue deleted');
+      toast.success('Ticket deleted');
       queryClient.invalidateQueries({ queryKey: ['shipments'] });
       navigate('/shipments');
     },
     onError: (err) => toast.error(err.userMessage || 'Failed to delete'),
+  });
+
+  const deleteAttMutation = useMutation({
+    mutationFn: (attId) => shipmentService.deleteAttachment(id, attId),
+    onSuccess: () => {
+      setDeleteAttId(null);
+      queryClient.invalidateQueries({ queryKey: ['shipment', id] });
+    },
+    onError: () => toast.error('Failed to delete attachment'),
   });
 
   const handleStatusUpdate = (e) => {
@@ -98,7 +114,7 @@ export default function ShipmentView() {
         <div>
           <h1 className="page-title">
             <i className="bi bi-truck me-2 text-primary" />
-            Issue #{s.order_no || s.id}
+            Ticket #{s.order_no || s.id}
           </h1>
           <div className="d-flex align-items-center gap-2 mt-1">
             <StatusBadge status={s.status} />
@@ -124,7 +140,7 @@ export default function ShipmentView() {
           <div className="content-card mb-4">
             <div className="card-header-custom">
               <i className="bi bi-info-circle" />
-              Issue Details
+              Ticket Details
             </div>
             <div className="p-4">
               <div className="row">
@@ -141,8 +157,8 @@ export default function ShipmentView() {
                   <DetailRow label="Weight"            value={s.weight ? `${s.weight} lbs` : null} />
                 </div>
                 <div className="col-md-6">
-                  <DetailRow label="Pickup Date"       value={formatDate(s.pickup_date)} />
-                  <DetailRow label="Delivery Date"     value={formatDate(s.delivery_date)} />
+                  <DetailRow label="Pickup Date & Time"   value={formatDateTime(s.pickup_date)} />
+                  <DetailRow label="Delivery Date & Time" value={formatDateTime(s.delivery_date)} />
                   <DetailRow label="Pickup Location"   value={s.pickup_location} />
                   <DetailRow label="Delivery Location" value={s.delivery_location} />
                   <DetailRow
@@ -225,7 +241,7 @@ export default function ShipmentView() {
                 </span>
               </div>
               <div className="d-flex justify-content-between align-items-center mb-3">
-                <span className="text-muted">Detention</span>
+                <span className="text-muted">Accessorial</span>
                 <span className="fw-semibold">
                   {s.detention != null ? `$${Number(s.detention).toFixed(2)}` : '—'}
                 </span>
@@ -247,6 +263,58 @@ export default function ShipmentView() {
               )}
             </div>
           </div>
+
+          {/* Attachments */}
+          {s.attachments?.length > 0 && (
+            <div className="content-card mb-4">
+              <div className="card-header-custom">
+                <i className="bi bi-paperclip" />
+                Attachments ({s.attachments.length})
+              </div>
+              <div className="p-3 d-flex flex-column gap-2">
+                {s.attachments.map((att) => (
+                  <div key={att.id}>
+                    {att.mime_type?.startsWith('image/') ? (
+                      <a href={`/uploads/shipments/${att.stored_path}`} target="_blank" rel="noopener noreferrer">
+                        <img
+                          src={`/uploads/shipments/${att.stored_path}`}
+                          alt={att.original_name}
+                          className="img-thumbnail w-100"
+                          style={{ maxHeight: 160, objectFit: 'cover', cursor: 'zoom-in' }}
+                        />
+                      </a>
+                    ) : null}
+                    <div className="d-flex align-items-center gap-2 mt-1" style={{ fontSize: '0.82rem' }}>
+                      {att.mime_type === 'application/pdf'
+                        ? <i className="bi bi-file-pdf text-danger" />
+                        : att.mime_type?.startsWith('image/')
+                          ? <i className="bi bi-file-image text-info" />
+                          : <i className="bi bi-file-earmark text-secondary" />}
+                      <a
+                        href={`/uploads/shipments/${att.stored_path}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-truncate flex-grow-1 text-decoration-none"
+                        title={att.original_name}
+                      >
+                        {att.original_name}
+                      </a>
+                      <span className="text-muted flex-shrink-0">{formatSize(att.file_size)}</span>
+                      <button
+                        type="button"
+                        className="btn btn-link p-0 text-danger flex-shrink-0"
+                        style={{ fontSize: '0.8rem' }}
+                        title="Delete attachment"
+                        onClick={() => setDeleteAttId(att.id)}
+                      >
+                        <i className="bi bi-trash3" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="content-card">
             <div className="card-header-custom">
@@ -296,8 +364,19 @@ export default function ShipmentView() {
       </div>
 
       <ConfirmModal
+        show={Boolean(deleteAttId)}
+        title="Delete Attachment"
+        message="Remove this attachment? This cannot be undone."
+        onConfirm={() => deleteAttMutation.mutate(deleteAttId)}
+        onCancel={() => setDeleteAttId(null)}
+        loading={deleteAttMutation.isPending}
+        variant="danger"
+        confirmLabel="Delete"
+      />
+
+      <ConfirmModal
         show={showDelete}
-        title="Delete Issue"
+        title="Delete Ticket"
         message={`Are you sure you want to delete issue #${s.order_no || s.id}? This cannot be undone.`}
         onConfirm={() => deleteMutation.mutate()}
         onCancel={() => setShowDelete(false)}

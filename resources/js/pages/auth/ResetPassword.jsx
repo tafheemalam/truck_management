@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { authService } from '../../api/client';
+import CargoBrandLogo from '../../components/common/CargoBrandLogo';
 
 function checkPassword(pwd) {
   return {
@@ -86,10 +87,9 @@ export default function ResetPassword() {
   return (
     <div className="auth-page">
       <div className="auth-card">
-        <div className="auth-logo">
-          <i className="bi bi-truck-front-fill" />
+        <div className="auth-logo d-flex justify-content-center">
+          <CargoBrandLogo size="lg" theme="light" />
         </div>
-        <h2>Cargo Booking</h2>
         <p className="text-muted mb-4" style={{ fontSize: '0.9rem' }}>
           Set a new password for <strong>{email}</strong>.
         </p>
